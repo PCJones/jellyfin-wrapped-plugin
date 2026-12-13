@@ -9,11 +9,11 @@
     + '#' + ID + ' .a{margin-left:auto;font-size:1.8em;line-height:1}'
     + '@media (max-width:600px){#' + ID + '{margin:.8em 1em .4em;padding:.8em 1em}#' + ID + ' .t{font-size:1.05em}}';
   var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
-  var tiles = {};   // user id → title of the tile, null while loading or when the user does not get one
+  var tiles = {};   // user id → title of the tile, null while loading, '' when the user does not get one (asked again on the next page change)
   function load(uid) {
     tiles[uid] = null;
     fetch(HREF + 'api/tile', { headers: { Authorization: 'MediaBrowser Token="' + window.ApiClient.accessToken() + '"' } })
-      .then(function (r) { return r.ok ? r.json() : {}; }).then(function (t) { if (t.title) { tiles[uid] = t.title; ensure(); } })
+      .then(function (r) { return r.ok ? r.json() : {}; }).then(function (t) { tiles[uid] = t.title || ''; ensure(); })
       .catch(function () { setTimeout(function () { delete tiles[uid]; ensure(); }, 30000); });   // server not reachable: try again
   }
   function ensure() {
@@ -41,5 +41,8 @@
     if (pending) return; pending = true;
     requestAnimationFrame(function () { pending = false; ensure(); });
   }).observe(document.documentElement, { childList: true, subtree: true });
-  window.addEventListener('hashchange', ensure);
+  window.addEventListener('hashchange', function () {   // the first update or a changed setting shows up without reloading
+    for (var uid in tiles) if (tiles[uid] === '') delete tiles[uid];
+    ensure();
+  });
 })();

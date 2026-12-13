@@ -18,15 +18,23 @@ internal sealed partial class Stats
     private static readonly StringComparer Ord = StringComparer.Ordinal;
     private static readonly string[] Cats = ["Serien", "Anime", "Filme"];
 
-    // Genres: Jellyfin mixes German and English names. Everything becomes one German name, compound genres count for both parts.
-    private readonly Dictionary<string, string> _genreMap = new()
+    // Genres: Jellyfin delivers names in the language of the metadata, often mixed. Everything becomes one English name first (GenreAlias);
+    // only the slides show a translation (GenreShown). Compound genres count for both parts.
+    // Both lists are part of the plugin, so updates may extend them. The settings only add to them or override single entries.
+    internal static readonly Dictionary<string, string> GenreShown = new()
     {
-        ["Comedy"] = "Komödie", ["Crime"] = "Krimi", ["Adventure"] = "Abenteuer", ["Family"] = "Familie", ["Children"] = "Familie", ["Kids"] = "Familie", ["Romance"] = "Liebesfilm",
-        ["Documentary"] = "Dokumentarfilm", ["History"] = "Historie", ["War"] = "Kriegsfilm", ["War & Politics"] = "Kriegsfilm", ["Suspense"] = "Thriller", ["Musical"] = "Musik", ["Music"] = "Musik",
-        ["Game Show"] = "Reality", ["Talk Show"] = "Reality", ["Sci-Fi"] = "Science Fiction", ["Food"] = "Essen & Trinken", ["Travel"] = "Reisen", ["Martial Arts"] = "Kampfsport", ["Home and Garden"] = "Haus & Garten",
+        ["Action"] = "Action", ["Adventure"] = "Abenteuer", ["Comedy"] = "Komödie", ["Crime"] = "Krimi", ["Documentary"] = "Dokumentarfilm", ["Drama"] = "Drama", ["Family"] = "Familie", ["Fantasy"] = "Fantasy",
+        ["Food"] = "Essen & Trinken", ["History"] = "Historie", ["Home and Garden"] = "Haus & Garten", ["Horror"] = "Horror", ["Martial Arts"] = "Kampfsport", ["Music"] = "Musik", ["Mystery"] = "Mystery", ["Reality"] = "Reality",
+        ["Romance"] = "Liebesfilm", ["Science Fiction"] = "Science Fiction", ["Sport"] = "Sport", ["Thriller"] = "Thriller", ["Travel"] = "Reisen", ["War"] = "Kriegsfilm", ["Western"] = "Western",
     };
-    private static readonly Dictionary<string, string[]> GenreSplit = new() { ["Sci-Fi & Fantasy"] = ["Science Fiction", "Fantasy"], ["Action & Adventure"] = ["Action", "Abenteuer"] };
-    private readonly HashSet<string> _genreSkip = ["Mini-Series", "TV-Film", "Anime", "Animation", "Indie", "lecture", "Podcast", "News", "Soap"];
+    internal static readonly Dictionary<string, string> GenreAlias = new()
+    {
+        ["Children"] = "Family", ["Kids"] = "Family", ["War & Politics"] = "War", ["Suspense"] = "Thriller", ["Musical"] = "Music", ["Game Show"] = "Reality", ["Talk Show"] = "Reality", ["Sci-Fi"] = "Science Fiction",
+    };
+    private readonly Dictionary<string, string> _genreMap = new(GenreAlias);
+    private static readonly Dictionary<string, string[]> GenreSplit = new() { ["Sci-Fi & Fantasy"] = ["Science Fiction", "Fantasy"], ["Action & Adventure"] = ["Action", "Adventure"] };
+    internal static readonly string[] DefaultIgnored = ["Mini-Series", "TV-Film", "Anime", "Animation", "Indie", "lecture", "Podcast", "News", "Soap"];
+    private readonly HashSet<string> _genreSkip = [.. DefaultIgnored];
     private static readonly string[] DeviceTv = ["android tv", "tizen", "webos", "roku", "wholphin", "chromecast", "tvos", "fire tv", "xbox", "playstation", "kodi"];
     private static readonly string[] DeviceMobile = ["android", "ios", "ipados", "streamyfin", "findroid", "infuse", "swiftfin"];
 
@@ -64,7 +72,8 @@ internal sealed partial class Stats
     public Stats(DataSet data, Settings settings)
     {
         _set = settings; _data = data; _year = settings.Year;
-        foreach (string kv in Split(settings.GenreMap, ';')) { string[] p = kv.Split('=', 2); if (p.Length == 2) _genreMap[p[0].Trim()] = p[1].Trim(); }
+        foreach (var (en, shown) in GenreShown) _genreMap.TryAdd(shown, en);   // translated metadata back to English
+        foreach (string kv in Split(settings.GenreMap, ';')) { string[] p = kv.Split('=', 2); if (p.Length == 2) _genreMap[p[0].Trim()] = _genreMap.GetValueOrDefault(p[1].Trim(), p[1].Trim()); }
         _genreSkip.UnionWith(Split(settings.GenreSkip, ';'));
         _clean = new Cleaner(data, TimeZoneInfo.FindSystemTimeZoneById(settings.TimeZone));
         _jf = data.Meta.Users.ToDictionary(u => u.Key.ToLowerInvariant(), u => (u.Key, u.Value.Id));
@@ -149,7 +158,7 @@ internal sealed partial class Stats
     public DateTime Cutoff => _cutoff;
     public double TotalHours => Py.Sum(_hours.Values);
     public Cleaner Cleaner => _clean;
-    /// <summary>Genres without a German name.</summary>
+    /// <summary>Genres the built-in list does not know, shown as they are.</summary>
     public SortedSet<string> UnknownGenres { get; } = new(Ord);
 
     // ---------- helpers ----------
@@ -178,12 +187,14 @@ internal sealed partial class Stats
             foreach (string p in g0.Contains(" & ", StringComparison.Ordinal) && !_genreMap.ContainsKey(g0) ? GenreSplit.GetValueOrDefault(g0) ?? g0.Split(" & ").Select(x => x.Trim()).ToArray() : [g0])
             {
                 string g = _genreMap.GetValueOrDefault(p, p);
-                if (_genreSkip.Contains(g)) continue;
-                if (!_genreMap.ContainsValue(g) && g is not ("Science Fiction" or "Sport" or "Western" or "Mystery" or "Horror" or "Fantasy" or "Thriller" or "Drama" or "Action" or "Reality")) UnknownGenres.Add(g);
+                if (_genreSkip.Contains(g) || _genreSkip.Contains(p)) continue;
+                if (!GenreShown.ContainsKey(g)) UnknownGenres.Add(g);
                 res.Add(g);
             }
         return res;
     }
+
+    private static string Shown(string genre) => GenreShown.GetValueOrDefault(genre, genre);
 
     private static string Device(Session x)
     {
@@ -274,7 +285,7 @@ internal sealed partial class Stats
         var g = new Counter<string>();
         foreach (Viewing v in vs) { var gs = Genres(v); foreach (string x in gs) g.Add(x, v.Dur / gs.Count); }
         double tot = Py.Sum(g.Values); if (tot == 0) tot = 1;
-        return g.Items.OrderByDescending(x => Py.Round(x.N, 6)).ThenBy(x => x.Key, Ord).Take(5).Select(x => new D { ["genre"] = x.Key, ["pct"] = Py.Round(100 * x.N / tot) }).ToList();
+        return g.Items.OrderByDescending(x => Py.Round(x.N, 6)).ThenBy(x => Shown(x.Key), Ord).Take(5).Select(x => new D { ["genre"] = Shown(x.Key), ["pct"] = Py.Round(100 * x.N / tot) }).ToList();
     }
 
     private sealed record Fav(string Title, double Hours, int Plays, int Days, int Eps, int Rewatches, double Completion, Viewing V) { public double Score; }

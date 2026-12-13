@@ -11,6 +11,8 @@ internal sealed partial class Stats
     private const int LatecomerMin = 3;         // "late": so many others had finished the series before this user started it
     private const int LateDays = 30;            // "never finished" only if nothing was watched for this long
 
+    private static readonly TimeSpan FirstLead = TimeSpan.FromMinutes(30);   // "first on the server" needs this lead, otherwise two people just started together
+
     private sealed record Finished(string Title, int Eps, int Days);
     private sealed class SeriesStats
     {
@@ -102,7 +104,7 @@ internal sealed partial class Stats
             var starts = _starts[t]; string first = _startOrder[t][0]; DateTime mine = starts[u];
             int before = _finished[t].Count(x => x.Key != u && x.Value < mine);
             if (mine.Year == _year && now.Count >= SeriesMinEps && before >= LatecomerMin && Bigger(r.Late, before, t)) r.Late = (before, t);
-            if (IsNew(t) && first == u && mine.Year == _year && starts.Count >= 4 && now.Count >= 3 && Bigger(r.Trend, starts.Count - 1, t)) r.Trend = (starts.Count - 1, t);
+            if (IsNew(t) && first == u && starts.All(x => x.Key == u || x.Value - mine >= FirstLead) && mine.Year == _year && starts.Count >= 4 && now.Count >= 3 && Bigger(r.Trend, starts.Count - 1, t)) r.Trend = (starts.Count - 1, t);
         }
         var fresh = new Counter<string>();
         foreach (Viewing v in L)

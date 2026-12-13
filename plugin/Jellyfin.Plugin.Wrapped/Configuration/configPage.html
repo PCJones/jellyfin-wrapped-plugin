@@ -15,12 +15,15 @@
 <button is="emby-button" type="button" id="WrappedUpdate" class="raised emby-button"><span>Update now</span></button>
 <div class="fieldDescription">Loads everything again and recalculates the stories with the saved settings. Takes a few minutes and never happens by itself</div>
 </div>
+<div class="verticalSection"><h2 class="sectionTitle">Banner on the home page</h2>
+<div class="selectContainer"><label class="selectLabel" for="Banner">Visible for</label><select is="emby-select" id="Banner" class="emby-select-withcolor emby-select"><option value="admins">Admins only</option><option value="everyone">Everyone</option><option value="off">Off</option></select><div class="fieldDescription">Needs the plugin “File Transformation”. Appears after the first update</div></div>
+</div>
 <div class="verticalSection"><h2 class="sectionTitle">General</h2>
 <div class="inputContainer"><input is="emby-input" type="number" id="Year" label="Wrapped year" autocomplete="off" step="1" min="2000" required /><div class="fieldDescription">The year the story is about, e.g. 2026. Press “Update now” after changing it</div></div>
 <div class="inputContainer"><input is="emby-input" type="text" id="ServerName" label="Server name" autocomplete="off" /><div class="fieldDescription">Shown on the slides</div></div>
 <div class="selectContainer"><label class="selectLabel" for="CompareUser">Compare user</label><select is="emby-select" id="CompareUser" class="emby-select-withcolor emby-select"><option value="">– nobody –</option></select><div class="fieldDescription">Usually the admin. On the slide “Dein Match” everybody sees how much they have in common with this user, whose name is always shown in full. Needs an update</div></div>
 <div class="inputContainer"><input is="emby-input" type="text" id="TimeZone" label="Time zone" autocomplete="off" /><div class="fieldDescription">For example Europe/Berlin</div></div>
-<div class="inputContainer"><input is="emby-input" type="text" id="HistoryStart" label="Earlier years from" autocomplete="off" /><div class="fieldDescription">YYYY-MM-DD, not later than the start of the wrapped year. Empty = everything that was recorded</div></div>
+<div class="inputContainer"><input is="emby-input" type="text" id="HistoryStart" label="Ignore history before" placeholder="empty = use everything" autocomplete="off" /><div class="fieldDescription">Optional. Only needed if your oldest data is broken, e.g. 2025-01-01. Leave empty to use everything</div></div>
 </div>
 <div class="verticalSection"><h2 class="sectionTitle">Sharing and names</h2>
 <div class="selectContainer"><label class="selectLabel" for="Sharing">Share stories</label><select is="emby-select" id="Sharing" class="emby-select-withcolor emby-select"><option value="anyone">Anyone with the link</option><option value="users">Only signed-in users with the link</option><option value="off">Off</option></select><div class="fieldDescription">Takes effect at once, also for links that were already shared</div></div>
@@ -39,16 +42,13 @@
 <div class="inputContainer"><input is="emby-input" type="url" id="SeerrUrl" label="Address" autocomplete="off" /><div class="fieldDescription">For example http://jellyseerr:5055</div></div>
 <div class="inputContainer"><input is="emby-input" type="password" id="SeerrApiKey" label="API key" autocomplete="new-password" /><div class="fieldDescription">From the settings of Seerr. Has to be entered again when the address changes</div></div>
 </div>
-<div class="verticalSection"><h2 class="sectionTitle">Banner on the home page</h2>
-<div class="selectContainer"><label class="selectLabel" for="Banner">Visible for</label><select is="emby-select" id="Banner" class="emby-select-withcolor emby-select"><option value="admins">Admins only</option><option value="everyone">Everyone</option><option value="off">Off</option></select><div class="fieldDescription">Needs the plugin “File Transformation”. Takes effect at once, after reloading the home page</div></div>
-</div>
 <div class="verticalSection"><h2 class="sectionTitle">Fine tuning (needs an update)</h2>
 <div class="inputContainer"><input is="emby-input" type="number" id="MinHours" label="Minimum hours for comparisons" autocomplete="off" step="any" min="0" required /><div class="fieldDescription">Users who watched less in the year are left out of rankings and averages</div></div>
-<div class="inputContainer"><input is="emby-input" type="number" id="YearsMinMonths" label="Months for the yearly comparison" autocomplete="off" step="1" min="1" max="12" required /><div class="fieldDescription">An earlier year is shown when it has data in at least this many months</div></div>
+<div class="inputContainer"><input is="emby-input" type="number" id="YearsMinMonths" label="Hide earlier years with fewer months of data than" autocomplete="off" step="1" min="1" max="12" required /><div class="fieldDescription">For the slide “Jahr für Jahr”, which compares this year with earlier ones. 1 = show every year with any data</div></div>
 <div class="inputContainer"><input is="emby-input" type="number" id="FilmMinMinutes" label="Minimum length of a movie in minutes" autocomplete="off" step="1" min="1" required /><div class="fieldDescription">Shorter entries do not count for the movie facts</div></div>
-<div class="inputContainer"><input is="emby-input" type="text" id="AnimeLibraries" label="Anime libraries" autocomplete="off" /><div class="fieldDescription">Separated by commas. Empty = all with “anime” in their name</div></div>
-<div class="inputContainer"><input is="emby-input" type="text" id="GenreMap" label="Genre names" autocomplete="off" /><div class="fieldDescription">Original=Shown name;Original=Shown name</div></div>
-<div class="inputContainer"><input is="emby-input" type="text" id="GenreSkip" label="Ignored genres" autocomplete="off" /><div class="fieldDescription">Separated by ;</div></div>
+<div class="inputContainer"><input is="emby-input" type="text" id="AnimeLibraries" label="Anime libraries" placeholder="empty = found automatically" autocomplete="off" /><div class="fieldDescription">Series and movies in these libraries count as anime, a category of its own next to series and movies. Leave empty if “anime” is part of the library name. Otherwise enter the names, e.g. Japanese Series, Ghibli</div></div>
+<div class="inputContainer"><input is="emby-input" type="text" id="GenreMap" label="Additional genre names" placeholder="empty = only the built-in list" autocomplete="off" /><div class="fieldDescription">Only needed to merge genres or to rename one your metadata calls differently, e.g. Anthology=Drama;Policier=Crime. Use the English names, the slides translate them. The built-in list always applies and grows with plugin updates, your entries win.<br />Built-in: <span id="WrappedGenres"></span></div></div>
+<div class="inputContainer"><input is="emby-input" type="text" id="GenreSkip" label="Additional ignored genres" placeholder="empty = only the built-in list" autocomplete="off" /><div class="fieldDescription">These genres never appear on “Deine Genres”, e.g. Short;Holiday. Built-in: <span id="WrappedIgnored"></span></div></div>
 </div>
 <button is="emby-button" type="submit" class="raised button-submit block emby-button"><span>Save</span></button>
 </form></div></div>
@@ -101,6 +101,7 @@
         const label = document.createElement('label'); label.className = 'emby-checkbox-label'; label.innerHTML = '<input is="emby-checkbox" type="checkbox" /><span></span>';
         label.firstChild.dataset.slide = x.id; label.lastChild.textContent = x.name; return label;
       }));
+      $('#WrappedGenres').textContent = deck.genres; $('#WrappedIgnored').textContent = deck.ignored;
       show(c);
     } catch { Dashboard.alert('The settings could not be loaded.'); }
     Dashboard.hideLoadingMsg();

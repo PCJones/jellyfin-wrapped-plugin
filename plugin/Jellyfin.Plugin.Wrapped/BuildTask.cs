@@ -32,8 +32,8 @@ public sealed class BuildTask(ILibraryManager library, IUserManager users, IAppl
         Need(!string.IsNullOrWhiteSpace(c.ServerName) && c.ServerName.IndexOfAny(['<', '>', '"']) < 0, "server name is missing or contains < > \"");
         Need(c.Year is >= 2000 and <= 2100, "year");
         Need(TimeZoneInfo.TryFindSystemTimeZoneById(c.TimeZone.Trim(), out _), "unknown time zone, e.g. Europe/Berlin");
-        Need(string.IsNullOrWhiteSpace(c.HistoryStart) || DateOnly.TryParseExact(c.HistoryStart.Trim(), "yyyy-MM-dd", out _), "start of earlier years must look like 2024-07-01");
-        Need(string.IsNullOrWhiteSpace(c.HistoryStart) || DateOnly.ParseExact(c.HistoryStart.Trim(), "yyyy-MM-dd") <= new DateOnly(c.Year, 1, 1), "start of earlier years must not be later than the start of the wrapped year");
+        Need(string.IsNullOrWhiteSpace(c.HistoryStart) || DateOnly.TryParseExact(c.HistoryStart.Trim(), "yyyy-MM-dd", out _), "\"Ignore history before\" must look like 2025-01-01");
+        Need(string.IsNullOrWhiteSpace(c.HistoryStart) || DateOnly.ParseExact(c.HistoryStart.Trim(), "yyyy-MM-dd") <= new DateOnly(c.Year, 1, 1), "\"Ignore history before\" must not be later than January 1st of the wrapped year, otherwise part of that year would be missing");
         Need(c.MinHours >= 0 && c.YearsMinMonths is >= 1 and <= 12 && c.FilmMinMinutes >= 1, "fine tuning: hours from 0, months 1 to 12, minutes from 1");
         Need(Url(c.TracearrUrl) && !string.IsNullOrWhiteSpace(c.TracearrApiKey), "address or API key of Tracearr");
         Need(Url(c.SeerrUrl) && !string.IsNullOrWhiteSpace(c.SeerrApiKey), "address or API key of Seerr");
@@ -73,7 +73,7 @@ public sealed class BuildTask(ILibraryManager library, IUserManager users, IAppl
         Directory.Move(next, store);   // if this fails, Store() keeps serving the old ones
         WrappedController.ForgetPosters();
         if (Directory.Exists(old)) Directory.Delete(old, true);
-        if (stats.UnknownGenres.Count > 0) log.LogWarning("Wrapped: genres without a German name (add them in the settings): {Genres}", string.Join(", ", stats.UnknownGenres));
+        if (stats.UnknownGenres.Count > 0) log.LogWarning("Wrapped: genres the built-in list does not know, shown as they are: {Genres}", string.Join(", ", stats.UnknownGenres));
         log.LogInformation("Wrapped: {Users} users, cutoff {Cutoff}, {Hours:F0} h", stats.Users.Count, stats.Cutoff, stats.TotalHours);
         progress.Report(100);
     }

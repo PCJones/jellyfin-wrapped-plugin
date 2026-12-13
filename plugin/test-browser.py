@@ -8,7 +8,7 @@ const check = (name, ok, info = '') => { bad += !ok; console.log(ok ? 'âœ“' : 'â
 const b = new WebSocket((await (await fetch('http://127.0.0.1:9223/json/version')).json()).webSocketDebuggerUrl); await new Promise(r => b.onopen = r);
 b.onmessage = e => { const m = JSON.parse(e.data); if (m.id) w[m.id](m.result || m.error); else if (m.method === 'Runtime.exceptionThrown' && !/ChunkLoadError/.test(m.params.exceptionDetails.exception?.description)) errs.push(   // Jellyfin's own files, aborted when the test leaves a page
     m.params.exceptionDetails.exception?.description?.slice(0, 160)); };
-const send = (method, params = {}, sessionId) => new Promise(r => { w[++n] = r; b.send(JSON.stringify({ id: n, method, params, sessionId })); }), sleep = t => new Promise(r => setTimeout(r, t));
+const send = (method, params = {}, sessionId) => new Promise(r => { const id = ++n; w[id] = r; setTimeout(() => r({ error: "timeout" }), 60000); b.send(JSON.stringify({ id: n, method, params, sessionId })); }), sleep = t => new Promise(r => setTimeout(r, t));
 async function tab(ctx) {
   const { targetId } = await send('Target.createTarget', { url: 'about:blank', browserContextId: ctx }), { sessionId: S } = await send('Target.attachToTarget', { targetId, flatten: true }); await send('Runtime.enable', {}, S); await send('Page.enable', {}, S);
   const ev = async x => { const r = await send('Runtime.evaluate', { expression: x, returnByValue: true, awaitPromise: true }, S); return r.exceptionDetails ? 'ERR ' + r.exceptionDetails.exception?.description : r.result?.value; };
@@ -23,12 +23,15 @@ const save = async t => { await t.ev(F('button[type=submit]') + '.click()'); awa
 const a = await login('test'); const banner = "document.querySelector('#jfWrappedTile')?.href";
 await settings(a);
 check('settings are filled in', await a.ev(F('#ServerName') + '.value') === 'TestFlix' && await a.ev("document.querySelectorAll('#WrappedSlides input').length") >= 20, await a.ev(F('#ServerName') + '?.value'));
+check('built-in genres are shown', /Comedy, Crime[^]*Kids = Family/.test(await a.ev(F('#WrappedGenres') + '.textContent')) && /Anime/.test(await a.ev(F('#WrappedIgnored') + '.textContent')));
 check('links', await a.ev("[...document.querySelectorAll('a[data-wrapped]')].map(x => x.href).join(' ')") === `${H}${BASE}/wrapped/ ${H}${BASE}/wrapped/?dev=gallery`, await a.ev("[...document.querySelectorAll('a[data-wrapped]')].map(x => x.href).join(' ')"));
 check('last updated', /^\d.*Wrapped 2026, \d+ users/.test(await a.ev(F('#WrappedUpdated') + '.textContent')), await a.ev(F('#WrappedUpdated') + '.textContent'));
 const c = await tab(a.ctx); await c.go(BASE + '/web/#/home', 6000); await settings(c);   // second settings page, opened before the first one saves
+await a.ev(`${F('#Banner')}.value = 'off'`); await save(a); const d = await tab(a.ctx); await d.go(BASE + '/web/#/home', 7000); const before = await d.ev(banner);
 await a.ev(`${F('#Banner')}.value = 'everyone'; ${F('#Sharing')}.value = 'users'; ${F('[data-slide=genres]')}.checked = false`); await save(a);
 await c.ev(`${F('#MinHours')}.value = 12; ${F('[data-slide=binge]')}.checked = false`); await save(c); await settings(a);
 check('two open pages do not undo each other', [await a.ev(F('#Banner') + '.value'), await a.ev(F('#Sharing') + '.value'), await a.ev(F('#MinHours') + '.value'), await a.ev(F('[data-slide=genres]') + '.checked'), await a.ev(F('[data-slide=binge]') + '.checked')].join() === 'everyone,users,12,false,false');
+await d.ev("location.hash = '#/mypreferencesmenu'"); await sleep(2500); await d.ev("location.hash = '#/home'"); await sleep(4000); check('banner appears without reloading', !before && await d.ev(banner) === `${H}${BASE}/wrapped/`, before + ' / ' + await d.ev(banner));
 await a.ev(`${F('#MinHours')}.value = 10; ${F('[data-slide=genres]')}.checked = true; ${F('[data-slide=binge]')}.checked = true; ${F('#Sharing')}.value = 'anyone'`); await save(a);
 await a.ev(F('#WrappedUpdate') + '.click()'); await sleep(8000); check('update now', await a.ev(F('#WrappedState') + '.textContent') === '' && await a.ev(F('#WrappedUpdate') + '.disabled') === false, await a.ev(F('#WrappedState') + '.textContent'));
 const u = await login('plain'); await sleep(2000); check('banner for a normal user', await u.ev(banner) === `${H}${BASE}/wrapped/`, await u.ev(banner));
@@ -56,7 +59,7 @@ if not os.path.isdir(D):
 code = 0
 for base in ('', '/jellyfin'):
     print(f'--- base URL "{base}"'); up(base)
-    subprocess.run(['docker', 'run', '-d', '--rm', '--name', 'wrapped-test-chrome', '--network', 'container:' + NAME, 'zenika/alpine-chrome', '--headless', '--no-sandbox', '--disable-gpu', '--remote-debugging-port=9223', 'about:blank'], check=True, capture_output=True); time.sleep(3)
+    subprocess.run(['docker', 'run', '-d', '--rm', '--name', 'wrapped-test-chrome', '--network', 'container:' + NAME, 'zenika/alpine-chrome', '--headless', '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage', '--remote-debugging-port=9223', 'about:blank'], check=True, capture_output=True); time.sleep(3)
     try: code |= subprocess.run(['docker', 'run', '--rm', '-i', '--network', 'container:' + NAME, 'node:slim', 'node', '--input-type=module', '-', base or '-'], input=JS, text=True).returncode
     finally: subprocess.run(['docker', 'rm', '-f', 'wrapped-test-chrome'], capture_output=True)
 up(''); sys.exit(code)

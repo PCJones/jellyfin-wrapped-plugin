@@ -131,15 +131,35 @@ public sealed class Fetcher(ILibraryManager library, IUserManager users, PluginC
 
     private async Task<List<RawPlay>> Plays(string since, IProgress<double> progress, CancellationToken stop)
     {
-        string b = Base(config.TracearrUrl, "Tracearr"); var res = new List<RawPlay>();
-        for (int page = 1; ; page++)
+        TimeZoneInfo zone = TimeZoneInfo.FindSystemTimeZoneById(config.TimeZone.Trim());
+        string b = Base(config.TracearrUrl, "Tracearr"); var res = new Dictionary<string, RawPlay>(); int total = 0;
+        async Task<List<string>> Load(string from, string to, int size, bool all)   // returns the days of entries that came twice
         {
-            var p = await Get<HistoryPage>("Tracearr", $"{b}/api/v1/public/history?pageSize=100&page={page}&startDate={since}&endDate={config.Year}-12-31&timezone={Uri.EscapeDataString(config.TimeZone.Trim())}", 60,
-                h => h.Authorization = new AuthenticationHeaderValue("Bearer", config.TracearrApiKey.Trim()), stop).ConfigureAwait(false);
-            res.AddRange(p.Data);
-            if (p.Meta.Total > 0) progress.Report(Math.Min(1, (double)res.Count / p.Meta.Total));
-            if (p.Data.Count == 0 || p.Data.Count < p.Meta.PageSize) return res;
+            var twice = new List<string>(); int got = 0;
+            for (int page = 1; ; page++)
+            {
+                var p = await Get<HistoryPage>("Tracearr", $"{b}/api/v1/public/history?pageSize={size}&page={page}&startDate={from}&endDate={to}&timezone={Uri.EscapeDataString(config.TimeZone.Trim())}", 60,
+                    h => h.Authorization = new AuthenticationHeaderValue("Bearer", config.TracearrApiKey.Trim()), stop).ConfigureAwait(false);
+                foreach (RawPlay x in p.Data)
+                {
+                    string id = x.Id ?? $"{x.User?.Username}|{x.StartedAt}|{x.MediaTitle}|{x.DurationMs}";
+                    if (!res.TryAdd(id, x) && Moment.TryParse(x.StartedAt) is { } at) twice.Add(at.ToLocal(zone).Wall.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+                }
+                got += p.Data.Count;
+                if (all) { total = p.Meta.Total; if (total > 0) progress.Report(Math.Min(1, (double)got / total)); }
+                if (p.Data.Count == 0 || p.Data.Count < p.Meta.PageSize) return twice;
+            }
         }
+        List<string> days = (await Load(since, $"{config.Year}-12-31", 100, true).ConfigureAwait(false)).Distinct().ToList(); int before = res.Count;
+        // Entries that started in the same second have no fixed order in Tracearr. At the border of two pages one of them then comes twice and another one is missing.
+        // So load these days again with other page sizes, which moves the borders.
+        if (days.Count > 0 && res.Count < total)
+        {
+            foreach (string day in days.Take(200)) foreach (int size in new[] { 97, 83 }) if (res.Count < total) await Load(day, day, size, false).ConfigureAwait(false);
+            log.LogInformation("Wrapped: {Count} plays recovered that Tracearr had left out between two pages", res.Count - before);
+        }
+        if (res.Count < total) log.LogWarning("Wrapped: Tracearr reports {Total} plays but delivered {Count}", total, res.Count);
+        return res.Values.ToList();
     }
 
     private Task<T> Seerr<T>(string path, CancellationToken stop) => Get<T>("Seerr", Base(config.SeerrUrl, "Seerr") + "/api/v1" + path, 20, h => h.Add("X-Api-Key", config.SeerrApiKey.Trim()), stop);

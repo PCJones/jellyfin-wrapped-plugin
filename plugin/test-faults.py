@@ -4,9 +4,9 @@ exec(open('test-setup.py').read().split('if not call(')[0])
 FAKE = r'''
 import json, sys, time
 from http.server import *
-MODE = {'m': 'ok'}; SEEN = []
-plays = [dict(startedAt=f'2026-0{1+i%9}-{1+i%27:02d}T18:00:00.123Z', stoppedAt=f'2026-0{1+i%9}-{1+i%27:02d}T20:00:00.123Z', durationMs=7200000, progressMs='7200000', totalDurationMs='7200000', watched=True,
-  mediaType='movie', mediaTitle=f'Movie {i}', showTitle=None, seasonNumber=None, episodeNumber=None, year=2020, user={'username': ['TEST', 'plain', 'ghost'][i % 3]}, player='p', platform='web') for i in range(60)]
+MODE = {'m': 'ok'}; SEEN = []; D = lambda i: 99 if i == 100 else i   # plays 99 and 100 start in the same second
+plays = [dict(id=str(i), startedAt=f'2026-0{1+D(i)%9}-{1+D(i)%27:02d}T18:00:00.123Z', stoppedAt=f'2026-0{1+D(i)%9}-{1+D(i)%27:02d}T20:00:00.123Z', durationMs=7200000, progressMs='7200000', totalDurationMs='7200000', watched=True,
+  mediaType='movie', mediaTitle=f'Movie {i}', showTitle=None, seasonNumber=None, episodeNumber=None, year=2020, user={'username': ['TEST', 'plain', 'ghost'][i % 3]}, player='p', platform='web') for i in range(150)]
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def do_GET(self):
@@ -17,7 +17,11 @@ class H(BaseHTTPRequestHandler):
         elif p.startswith('/api/v1/public/history'):
             if m == 'tracearr-500': code = 500
             elif m == 'tracearr-once' and not SEEN: SEEN.append(1); code = 502
-            else: o = {'data': plays, 'meta': {'pageSize': 100, 'total': 60}}
+            else:
+                q = dict(a.split('=') for a in p.split('?')[1].split('&')); n, k = int(q['pageSize']), int(q['page']); L = plays
+                if q['startDate'] == q['endDate']: L = [x for x in plays if x['startedAt'][:10] == q['startDate']]
+                elif k == 2: L = plays[:100] + [plays[99]] + plays[101:]   # play 100 is missing, 99 comes twice; same day, see dates
+                o = {'data': L[(k - 1) * n:k * n], 'meta': {'pageSize': n, 'total': len(L)}}
         elif m == 'redirect': code = 302; head = {'Location': 'http://127.0.0.1:9001/stolen'}
         elif m == 'key': code = 403
         elif m == 'hang': time.sleep(25)
@@ -47,7 +51,7 @@ def state(): return {os.path.basename(f): open(f).read() for f in sorted(glob.gl
 def case(name, want, *a, **k):
     global bad; before = state(); s, e, sec = run(*a, **k); ok = s == want and (want == 'Completed' or state() == before); bad += not ok; print('✓' if ok else '✗', f'{name}: {s}, {sec} s |', (e or '')[:150])
 try:
-    case('normal', 'Completed'); print('  files:', len(state()))
+    case('normal', 'Completed'); print('  files:', len(state())); lost = 'plays recovered' in subprocess.run('docker logs wrapped-test-jellyfin 2>&1 | grep "1 plays recovered"', shell=True, capture_output=True, text=True).stdout; bad += not lost; print('✓' if lost else '✗', 'play left out between two pages is recovered')
     case('Tracearr fails once', 'Completed', 'tracearr-once')
     case('Tracearr down', 'Failed', 'tracearr-500'); case('wrong Seerr key', 'Failed', 'key'); case('Seerr hangs', 'Failed', 'hang'); case('Seerr dies after the requests', 'Failed', 'seerr-dies')
     case('Seerr redirects', 'Failed', 'redirect'); got = fake('/seen', 1); bad += bool(got); print('✓' if not got else '✗', 'key not sent to the redirect target', got)

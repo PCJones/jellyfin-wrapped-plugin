@@ -29,6 +29,7 @@ internal sealed partial class Stats
     private readonly Dictionary<string, List<Viewing>> _films = [];
     private readonly Dictionary<string, Dictionary<string, string>> _filmTitles = [];          // user → normalized title → title
     private readonly Dictionary<string, List<string>> _filmOrder = [];                         // the same keys in order of first viewing
+    private readonly Dictionary<string, string> _firstAlone = [];                              // movie → user who was first with a clear lead (FirstLead)
     private readonly Dictionary<string, List<string>> _firstSeen = [];                         // movie → users in order of their first viewing
     private readonly Dictionary<string, FilmStats> _fs = [];
     private HashSet<string> _fresh = [];
@@ -64,7 +65,11 @@ internal sealed partial class Stats
             l.Add(v); string n = Py.Norm(v.Title); if (!_filmTitles[v.User].ContainsKey(n)) _filmOrder[v.User].Add(n); _filmTitles[v.User][n] = v.Title;
         }
         foreach (var g in _films.SelectMany(x => x.Value).GroupBy(v => Py.Norm(v.Title)))
-            _firstSeen[g.Key] = g.GroupBy(v => v.User).Select(x => (At: x.Min(v => v.Start.Wall), U: x.Key)).OrderBy(x => x.At).ThenBy(x => x.U, Ord).Select(x => x.U).ToList();
+        {
+            var order = g.GroupBy(v => v.User).Select(x => (At: x.Min(v => v.Start.Wall), U: x.Key)).OrderBy(x => x.At).ThenBy(x => x.U, Ord).ToList();
+            _firstSeen[g.Key] = order.Select(x => x.U).ToList();
+            if (order.Count == 1 || order[1].At - order[0].At >= FirstLead) _firstAlone[g.Key] = order[0].U;
+        }
         _fresh = _firstSeen.Keys.Where(t => string.CompareOrdinal(_data.Films.GetValueOrDefault(t)?.Release ?? string.Empty, $"{_year - 1}-01-01") >= 0 && Box(t) > 0 && !prevMovies.Contains(t)).ToHashSet();
         foreach (string u in _comp) if (FilmStatsOf(u) is { } f) _fs[u] = f;
 
@@ -100,7 +105,7 @@ internal sealed partial class Stats
         return new FilmStats
         {
             Rewatch = (ts[top.Key], (int)top.N), Longest = (ts[lg], Py.Round(Minutes(ts[lg]))), Oldest = oldest, Decade = decade,
-            FreshFirst = fr.Where(t => _firstSeen[t][0] == u).Select(t => ts[t]).ToList(), FreshTop3 = fr.Where(t => _firstSeen[t].Take(3).Contains(u)).Select(t => ts[t]).ToList(), FreshSeen = fr.Count,
+            FreshFirst = fr.Where(t => _firstAlone.GetValueOrDefault(t) == u).Select(t => ts[t]).ToList(), FreshTop3 = fr.Where(t => _firstSeen[t].Take(3).Contains(u)).Select(t => ts[t]).ToList(), FreshSeen = fr.Count,
             BlockbusterPct = Share(bx.Count(x => x.Value >= Blockbuster)), TopHit = bx.Count > 0 ? ts[bx.OrderByDescending(x => x.Value).ThenByDescending(x => x.Key, Ord).First().Key] : null,
             SmallPct = Share(small.Count), SmallEx = small.OrderByDescending(t => _data.Films[t].ImdbVotes ?? 0).ThenBy(t => t, Ord).Take(1).Select(t => ts[t]).ToList(),   // the best known one
             Weekday = (wd.Key, Py.Round(100 * wd.N / L.Count)), Hour = hrs[hrs.Count / 2] % 24, Late = Py.Round(100.0 * hrs.Count(h => h >= 23) / hrs.Count),

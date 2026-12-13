@@ -17,6 +17,8 @@ internal readonly struct Moment
     /// <summary>2026-12-10T17:25:33.123Z</summary>
     public static Moment Parse(string s) => FromUtc(DateTime.SpecifyKind(DateTime.Parse(s.TrimEnd('Z'), CultureInfo.InvariantCulture), DateTimeKind.Unspecified));
 
+    public static Moment? TryParse(string? s) => DateTime.TryParse(s?.TrimEnd('Z'), CultureInfo.InvariantCulture, out DateTime d) ? FromUtc(DateTime.SpecifyKind(d, DateTimeKind.Unspecified)) : null;
+
     public static Moment FromWall(DateTime wall, TimeZoneInfo tz)
     {
         TimeSpan off = tz.IsAmbiguousTime(wall) ? tz.GetAmbiguousTimeOffsets(wall).Max() : tz.GetUtcOffset(wall);

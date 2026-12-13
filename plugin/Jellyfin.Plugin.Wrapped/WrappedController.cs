@@ -83,14 +83,15 @@ public sealed partial class WrappedController(IApplicationPaths paths, IUserMana
         ["users"] = Directory.EnumerateFiles(Store, "*.json").Count(f => UserId().IsMatch(Path.GetFileNameWithoutExtension(f))),
     } : []);
 
-    /// <summary>Slides of this version with their names, for the settings page.</summary>
+    /// <summary>Slides of this version with their names and the built-in genre lists, for the settings page.</summary>
     [HttpGet("api/slides")]
     [Authorize(Policy = "RequiresElevation")]
     public ActionResult Slides()
     {
         using var r = new StreamReader(typeof(Plugin).Assembly.GetManifestResourceStream("web/slides/deck.yaml")!);
         string names = r.ReadToEnd().Split("\nnames:", 2)[1];
-        return Json(new JsonObject { ["slides"] = new JsonArray(SlideName().Matches(names).Select(m => (JsonNode)new JsonObject { ["id"] = m.Groups[1].Value, ["name"] = m.Groups[2].Value.Trim() }).ToArray()) });
+        return Json(new JsonObject { ["slides"] = new JsonArray(SlideName().Matches(names).Select(m => (JsonNode)new JsonObject { ["id"] = m.Groups[1].Value, ["name"] = m.Groups[2].Value.Trim() }).ToArray()),
+            ["genres"] = string.Join(", ", Stats.GenreShown.Keys) + ". Merged: " + string.Join(", ", Stats.GenreAlias.Select(g => $"{g.Key} = {g.Value}")), ["ignored"] = string.Join(", ", Stats.DefaultIgnored) });
     }
 
     [HttpGet("api/me")]

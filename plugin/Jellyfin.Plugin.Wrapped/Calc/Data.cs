@@ -24,6 +24,7 @@ public sealed class RawUser { [JsonPropertyName("username")] public string Usern
 
 public sealed class RawPlay
 {
+    public string? Id { get; set; }
     public string StartedAt { get; set; } = string.Empty;
     public string? StoppedAt { get; set; }
     public long? DurationMs { get; set; }
