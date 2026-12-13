@@ -1,0 +1,22 @@
+# Last slide: the year at a glance, with the share button
+title: "Dein {server} {year}"
+teaser: "Das war dein Jahr<br>auf {server}."
+share: true
+
+steps:
+  - heading: "{user}"
+
+  - tiles:
+      - value: "{watchtime.hours} h"
+        label: ["Watchtime", { when: watchtime.rank, text: " · Platz {watchtime.rank}" }]
+      - { value: "{active.days} {active.days|plural:Tag:Tage}", label: geschaut }
+      - { when: totals.episodes, value: "{totals.episodes}", label: "{totals.episodes|plural:Folge:Folgen}" }
+      - { when: totals.movies, value: "{totals.movies}", label: "{totals.movies|plural:Film:Filme}" }
+      - { when: fav_series.0, value: "{fav_series.0.title}", label: Lieblingsserie }
+      - { when: not fav_series.0 and top_movies.0, value: "{top_movies.0.title}", label: Lieblingsfilm }
+      - { when: genres.0, value: "{genres.0.genre}", label: Top-Genre }
+      - { when: streak.days >= 3, value: "{streak.days} Tage", label: längste Streak }
+      - { when: soulmate.match_pct >= 5 and soulmate.common >= 3, value: "{soulmate.name}", label: Dein Match }
+
+  - note: "Der ganze Server hat {watchtime.server_total} Stunden geschaut. Danke, dass du dabei bist! 💜"
+    timing: topic

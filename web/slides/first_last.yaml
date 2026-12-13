@@ -1,0 +1,29 @@
+# First and most recent title of the year
+enabled: false                         # switched off 2026-12-13: too boring
+when: first_last
+data: first_last
+teaser: Wann ging dein<br>Jahr los?
+title: Anfang und Ende
+
+steps:
+  # first title within the first week: how old was the year?
+  - when: first.year_age.minutes
+    count: first.year_age.minutes
+    unit: { one: Minute, other: Minuten }
+  - when: first.year_age.hours
+    count: first.year_age.hours
+    unit: { one: Stunde, other: Stunden }
+  - when: first.year_age.days
+    count: first.year_age.days
+    unit: { one: Tag, other: Tage }
+  - when: first.year_age
+    text: "war das Jahr alt, da lief bei dir schon <b>{first.title}</b>."
+
+  # started later
+  - when: not first.year_age
+    headline: "{first.title}"
+  - when: not first.year_age
+    text: "Damit ging es am {first.at|date} los."
+
+  - point: Dein bisher letzter Titel
+    text: "{last.title}, am {last.at|date}."

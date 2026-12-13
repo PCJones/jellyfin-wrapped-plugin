@@ -1,0 +1,29 @@
+# Most episodes of one series in a single day, plus the longest marathon
+when: binge
+data: binge
+title: Binge-Rekord
+
+steps:
+  - count: episodes
+    unit: { one: Folge an einem Tag, other: Folgen an einem Tag }
+
+  - text: "{title}, am {date|date}."
+
+  - fact: "<b>Platz&nbsp;{rank}</b> bei den meisten Folgen"
+    icon: "#"
+    when: rank
+
+  # marathon was the same series on the same day
+  - when: marathon and marathon.title == title and marathon.date == date
+    point: "Das waren {marathon.hours} Stunden am Stück."
+    text: { when: marathon.rank, text: "Platz&nbsp;{marathon.rank} beim längsten Marathon." }
+
+  - when: marathon and (marathon.title != title or marathon.date != date)
+    point: "Dein längster Marathon: {marathon.hours} Stunden"
+    text:
+      - "{marathon.title} am {marathon.date|date}."
+      - { when: marathon.rank, text: " Platz&nbsp;{marathon.rank}." }
+
+leaderboards:
+  - { data: binge, title: Meiste Folgen / Tag }
+  - { data: marathon, title: Längster Marathon, unit: h }

@@ -1,0 +1,123 @@
+# Number of movies, comparison, then the 2-3 most unusual facts (chosen by film_facts in build_stats.py)
+when: top_movies.0 and collection.movie.count
+data: collection.movie
+title: "Deine Filme {year}"
+
+steps:
+  - count: count
+    unit: { one: Film, other: Filme geschaut }
+
+  - note:
+      - "Der typische User schaut {median}."
+      - choose:
+          - { when: count <= median, text: "" }
+          - { when: rank, text: " Du bist auf Platz&nbsp;{rank}." }
+          - { when: top_pct <= 50, text: " Damit gehörst du zu den Top&nbsp;{top_pct}&nbsp;%." }
+
+  - each: film_facts
+    only: chosen
+    by: k                              # kind of fact → texts below
+    points:
+      rewatch:                         # watched several times
+        when: plays >= 2
+        point: "{title|quote} hast du {plays}× geschaut."
+        text:
+          choose:
+            - { when: plays == 2, text: Da war wohl jemand verliebt. }
+            - { text: Kannst du ihn schon mitsprechen? }
+
+      when:                            # usual movie night
+        point: "{wday|weekday} ist dein Filmabend."
+        text:
+          - "Los geht's meist um {hour|clock}&nbsp;Uhr. "
+          - choose:
+              - { when: hour - srv_hour < 0.5 and srv_hour - hour < 0.5, text: Genau wie beim typischen User. }
+              - { when: hour > srv_hour, text: "Der typische User startet schon um {srv_hour|clock}&nbsp;Uhr." }
+              - { text: "Der typische User startet erst um {srv_hour|clock}&nbsp;Uhr." }
+
+      fresh:                           # first one on the server to watch a new cinema movie
+        when: first >= 1
+        point:
+          choose:
+            - { when: first == 1, text: "Bei einem neuen Kinofilm warst du schneller als alle anderen auf {server}." }
+            - { text: "Bei {first} neuen Kinofilmen warst du schneller als alle anderen auf {server}." }
+        text:
+          - choose:
+              - { when: examples.1, text: "Zum Beispiel {examples|quote_and}. " }
+              - { when: examples.0, text: "{examples.0|quote}. " }
+          - Bitte nicht spoilern!
+
+      solo:                            # nobody else watched it
+        when: count >= 1
+        point:
+          choose:
+            - { when: count == 1, text: "Einen deiner Filme hat auf {server} sonst niemand gesehen." }
+            - { text: "{count} deiner Filme hat auf {server} sonst niemand gesehen." }
+        text:
+          choose:
+            - { when: count == 1, text: "{examples.0|quote}. Geheimtipp oder Fehlgriff?" }
+            - { text: "Zum Beispiel {examples|quote_and}. Da haben die anderen was nachzuholen." }
+
+      year_top:                        # how many of the biggest cinema movies of the year
+        point:
+          choose:
+            - { when: count == of, text: "Von den {of} größten Kinofilmen {year} hast du alle geschaut." }
+            - { text: "Von den {of} größten Kinofilmen {year} hast du {count} geschaut." }
+        text: { when: missing, text: "Der größte, der dir noch fehlt, ist {missing|quote}." }
+
+      conc:                            # share of all movies on the server
+        when: rank
+        point:
+          choose:
+            - { when: rank <= half, text: "{half} User schauen die Hälfte aller Filme." }
+            - { when: 100 / top1 < 2, text: Platz 1 allein schaut jeden 2. Film. }
+            - { text: "Platz 1 allein schaut jeden {100 / top1|round}. Film." }
+        text: { when: rank <= half, text: Du gehörst dazu. }
+
+      longest:
+        point: "Dein längster Film ging {min|duration}."
+        text:
+          - "{title|quote}. "
+          - choose:
+              - { when: min >= 180, text: Das Popcorn war nach der Hälfte leer. }
+              - { when: min >= 150, text: "Mit Pause, hoffentlich." }
+              - { text: Da geht noch mehr. }
+
+      oldest:
+        when: year
+        point: "Dein ältester Film ist von {year|raw}."
+        text:
+          - "{title|quote}. "
+          - choose:
+              - { when: this_year - year >= 50, text: Älter als die meisten hier. }
+              - { when: this_year - year >= 30, text: Damals noch auf VHS. }
+              - { text: So alt ist er gar nicht. }
+
+      decade:                          # most watched decade
+        when: decade
+        point: "{pct}&nbsp;% deiner Filme sind aus den {decade|raw}ern."
+        text:
+          choose:
+            - { when: decade == 2020, text: Vielleicht möchtest du dir auch mal einen Klassiker anschauen? }
+            - { when: decade == 2010, text: So lange ist das gar nicht her. Oder? }
+            - { when: decade == 2000, text: Ist auch schon wieder 20 Jahre her. }
+            - { when: decade >= 1980, text: "" }          # 80s and 90s: no punch line on purpose
+            - { text: Alte Schule. }
+
+      blockbuster:                     # most movies were huge cinema hits
+        point:
+          choose:
+            - { when: pct == 100, text: Du schaust ausschließlich Blockbuster. }
+            - { text: Du schaust fast nur Blockbuster. }
+        text:
+          - choose:
+              - { when: pct == 100, text: "Alle deine Filme waren große Kinohits" }
+              - { text: "{pct}&nbsp;% deiner Filme waren große Kinohits" }
+          - ", allen voran {title|quote}."
+
+      small:                           # many movies that were not a big thing in cinemas
+        point: Mainstream ist nicht so deins.
+        text: "{pct}&nbsp;% deiner Filme waren im Kino kein großes Ding, zum Beispiel {examples|quote}."
+
+leaderboards:
+  - { data: collection.movie, title: "Meiste Filme {year}" }

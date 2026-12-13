@@ -1,0 +1,25 @@
+# Only what is listed here is published. Everything else in this folder is private (real data, keys, notes).
+/*
+!/.gitignore
+!/LICENSE
+!/README.md
+!/manifest.json
+!/web/
+!/tools/
+!/plugin/
+
+# build results, test servers, data for comparisons
+/plugin/dist/
+/plugin/test-config/
+/plugin/reference/
+/plugin/shifted/
+/plugin/demo/
+/plugin/tools/
+/plugin/calc.sh
+/tools/fonts/
+/tools/shots/
+bin/
+obj/
+__pycache__/
+*.bak*
+.env*

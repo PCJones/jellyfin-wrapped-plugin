@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html><head><title>Wrapped</title></head><body>
+<div id="WrappedConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-checkbox,emby-select">
+<div data-role="content"><div class="content-primary">
+<form id="WrappedConfigForm">
+<div class="verticalSection"><h2 class="sectionTitle">Open</h2>
+<div><a is="emby-linkbutton" class="button-link emby-button" data-wrapped="wrapped/" target="_blank" rel="noopener">Story</a></div>
+<div class="fieldDescription">Your own story. As an admin you can switch to other users at the top</div>
+<div style="margin-top:.6em"><a is="emby-linkbutton" class="button-link emby-button" data-wrapped="wrapped/?dev=gallery" target="_blank" rel="noopener">All slides in all variants</a></div>
+<div class="fieldDescription">Every slide in every version that occurs for your users, side by side. Admins only, takes a moment to load</div>
+</div>
+<div class="verticalSection"><h2 class="sectionTitle">Data</h2>
+<div>Last updated: <b id="WrappedUpdated">…</b></div>
+<div id="WrappedState" class="fieldDescription" style="margin:.4em 0 1em"></div>
+<button is="emby-button" type="button" id="WrappedUpdate" class="raised emby-button"><span>Update now</span></button>
+<div class="fieldDescription">Loads everything again and recalculates the stories with the saved settings. Takes a few minutes and never happens by itself</div>
+</div>
+<div class="verticalSection"><h2 class="sectionTitle">General</h2>
+<div class="inputContainer"><input is="emby-input" type="number" id="Year" label="Wrapped year" autocomplete="off" step="1" min="2000" required /><div class="fieldDescription">The year the story is about, e.g. 2026. Press “Update now” after changing it</div></div>
+<div class="inputContainer"><input is="emby-input" type="text" id="ServerName" label="Server name" autocomplete="off" /><div class="fieldDescription">Shown on the slides</div></div>
+<div class="selectContainer"><label class="selectLabel" for="CompareUser">Compare user</label><select is="emby-select" id="CompareUser" class="emby-select-withcolor emby-select"><option value="">– nobody –</option></select><div class="fieldDescription">Usually the admin. On the slide “Dein Match” everybody sees how much they have in common with this user, whose name is always shown in full. Needs an update</div></div>
+<div class="inputContainer"><input is="emby-input" type="text" id="TimeZone" label="Time zone" autocomplete="off" /><div class="fieldDescription">For example Europe/Berlin</div></div>
+<div class="inputContainer"><input is="emby-input" type="text" id="HistoryStart" label="Earlier years from" autocomplete="off" /><div class="fieldDescription">YYYY-MM-DD, not later than the start of the wrapped year. Empty = everything that was recorded</div></div>
+</div>
+<div class="verticalSection"><h2 class="sectionTitle">Sharing and names</h2>
+<div class="selectContainer"><label class="selectLabel" for="Sharing">Share stories</label><select is="emby-select" id="Sharing" class="emby-select-withcolor emby-select"><option value="anyone">Anyone with the link</option><option value="users">Only signed-in users with the link</option><option value="off">Off</option></select><div class="fieldDescription">Takes effect at once, also for links that were already shared</div></div>
+<div class="checkboxContainer checkboxContainer-withDescription"><label class="emby-checkbox-label"><input is="emby-checkbox" type="checkbox" id="NewLinks" /><span>Invalidate all existing links</span></label><div class="fieldDescription checkboxFieldDescription">Once, when saving</div></div>
+<div class="checkboxContainer checkboxContainer-withDescription"><label class="emby-checkbox-label"><input is="emby-checkbox" type="checkbox" id="ShowNames" /><span>Show user names</span></label><div class="fieldDescription checkboxFieldDescription">Off = other users are masked, for example M*****a. Needs an update</div></div>
+</div>
+<div class="verticalSection"><h2 class="sectionTitle">Slides</h2>
+<div class="fieldDescription">Unchecked slides are hidden for everybody. Takes effect at once</div>
+<div id="WrappedSlides" class="checkboxList paperList checkboxList-paperList" style="padding:.5em 1em"></div>
+</div>
+<div class="verticalSection"><h2 class="sectionTitle">Tracearr</h2>
+<div class="inputContainer"><input is="emby-input" type="url" id="TracearrUrl" label="Address" autocomplete="off" /><div class="fieldDescription">For example http://tracearr:3000</div></div>
+<div class="inputContainer"><input is="emby-input" type="password" id="TracearrApiKey" label="API key" autocomplete="new-password" /><div class="fieldDescription">Public API token from Tracearr. Has to be entered again when the address changes</div></div>
+</div>
+<div class="verticalSection"><h2 class="sectionTitle">Seerr</h2>
+<div class="inputContainer"><input is="emby-input" type="url" id="SeerrUrl" label="Address" autocomplete="off" /><div class="fieldDescription">For example http://jellyseerr:5055</div></div>
+<div class="inputContainer"><input is="emby-input" type="password" id="SeerrApiKey" label="API key" autocomplete="new-password" /><div class="fieldDescription">From the settings of Seerr. Has to be entered again when the address changes</div></div>
+</div>
+<div class="verticalSection"><h2 class="sectionTitle">Banner on the home page</h2>
+<div class="selectContainer"><label class="selectLabel" for="Banner">Visible for</label><select is="emby-select" id="Banner" class="emby-select-withcolor emby-select"><option value="admins">Admins only</option><option value="everyone">Everyone</option><option value="off">Off</option></select><div class="fieldDescription">Needs the plugin “File Transformation”. Takes effect at once, after reloading the home page</div></div>
+</div>
+<div class="verticalSection"><h2 class="sectionTitle">Fine tuning (needs an update)</h2>
+<div class="inputContainer"><input is="emby-input" type="number" id="MinHours" label="Minimum hours for comparisons" autocomplete="off" step="any" min="0" required /><div class="fieldDescription">Users who watched less in the year are left out of rankings and averages</div></div>
+<div class="inputContainer"><input is="emby-input" type="number" id="YearsMinMonths" label="Months for the yearly comparison" autocomplete="off" step="1" min="1" max="12" required /><div class="fieldDescription">An earlier year is shown when it has data in at least this many months</div></div>
+<div class="inputContainer"><input is="emby-input" type="number" id="FilmMinMinutes" label="Minimum length of a movie in minutes" autocomplete="off" step="1" min="1" required /><div class="fieldDescription">Shorter entries do not count for the movie facts</div></div>
+<div class="inputContainer"><input is="emby-input" type="text" id="AnimeLibraries" label="Anime libraries" autocomplete="off" /><div class="fieldDescription">Separated by commas. Empty = all with “anime” in their name</div></div>
+<div class="inputContainer"><input is="emby-input" type="text" id="GenreMap" label="Genre names" autocomplete="off" /><div class="fieldDescription">Original=Shown name;Original=Shown name</div></div>
+<div class="inputContainer"><input is="emby-input" type="text" id="GenreSkip" label="Ignored genres" autocomplete="off" /><div class="fieldDescription">Separated by ;</div></div>
+</div>
+<button is="emby-button" type="submit" class="raised button-submit block emby-button"><span>Save</span></button>
+</form></div></div>
+<script type="text/javascript">
+(() => {
+  // no template strings here: Jellyfin replaces dollar + braces in this page itself
+  const ID = 'edf5c5d3-8261-4eb4-9836-c90db13ef7cf', page = document.querySelector('#WrappedConfigPage'), $ = q => page.querySelector(q);
+  const SECRETS = { TracearrApiKey: 'TracearrKeySet', SeerrApiKey: 'SeerrKeySet' };   // never sent by the server, only whether there is one
+  const fields = () => [...page.querySelectorAll('#WrappedConfigForm input[id], #WrappedConfigForm select[id]')].filter(i => i.id !== 'NewLinks');
+  const valueOf = i => i.type === 'checkbox' ? i.checked : i.type === 'number' ? Number(i.value) : i.value.trim();
+  let loaded = {};   // values as they were shown: only what was changed here is saved, a second open page must not undo it
+  const slideBoxes = () => [...page.querySelectorAll('#WrappedSlides input')];
+  const option = (value, text) => Object.assign(document.createElement('option'), { value, textContent: text });
+  function show(c) {
+    fields().forEach(i => {
+      if (i.type === 'checkbox') i.checked = !!c[i.id];
+      else if (i.id in SECRETS) { i.value = ''; i.placeholder = c[SECRETS[i.id]] ? 'saved – leave empty to keep it' : 'missing'; }
+      else i.value = c[i.id] ?? '';
+    });
+    $('#NewLinks').checked = false;
+    slideBoxes().forEach(i => { i.checked = !c.DisabledSlides.includes(i.dataset.slide); });
+    loaded = {}; fields().forEach(i => { loaded[i.id] = valueOf(i); }); slideBoxes().forEach(i => { loaded['slide ' + i.dataset.slide] = i.checked; });
+  }
+  page.querySelectorAll('a[data-wrapped]').forEach(a => { a.href = ApiClient.getUrl(a.dataset.wrapped); });
+  // state of the scheduled task; polled only while it is running and the page is open
+  let timer = null;
+  async function status() {
+    clearTimeout(timer);
+    const [t, info] = await Promise.all([ApiClient.getScheduledTasks().then(l => l.find(x => x.Key === 'WrappedBuild')), ApiClient.getJSON(ApiClient.getUrl('wrapped/api/status'))]);
+    const running = t.State !== 'Idle', last = t.LastExecutionResult;
+    $('#WrappedUpdated').textContent = info.updated ? new Date(info.updated).toLocaleString() + ' (Wrapped ' + info.year + ', ' + info.users + ' users)' : 'never';
+    $('#WrappedState').textContent = running ? 'Updating … ' + Math.round(t.CurrentProgressPercentage || 0) + ' %' : last && last.Status !== 'Completed' ? 'The last update did not finish, the previous stories stay online. ' + (last.ErrorMessage || last.Status) : '';
+    $('#WrappedUpdate').disabled = running; $('#WrappedUpdate').dataset.task = t.Id;
+    if (running && page.isConnected) timer = setTimeout(() => status().catch(() => {}), 2000);
+  }
+  $('#WrappedUpdate').addEventListener('click', async e => {
+    const b = e.currentTarget; b.disabled = true;
+    try { await ApiClient.startScheduledTask(b.dataset.task); $('#WrappedState').textContent = 'Updating …'; timer = setTimeout(() => status().catch(() => {}), 1000); } catch { b.disabled = false; Dashboard.alert('The update could not be started.'); }
+  });
+  page.addEventListener('pagehide', () => clearTimeout(timer));
+  page.addEventListener('pageshow', async () => {
+    status().catch(() => { $('#WrappedUpdated').textContent = 'unknown'; });
+    Dashboard.showLoadingMsg();
+    try {
+      const [c, users, deck] = await Promise.all([ApiClient.getPluginConfiguration(ID), ApiClient.getUsers(), ApiClient.getJSON(ApiClient.getUrl('wrapped/api/slides'))]);
+      const names = users.map(u => u.Name), select = $('#CompareUser'); select.length = 1;
+      const known = names.find(n => n.toLowerCase() === (c.CompareUser || '').toLowerCase()); if (known) c.CompareUser = known; else if (c.CompareUser) names.push(c.CompareUser);
+      names.forEach(n => select.add(option(n, n)));
+      $('#WrappedSlides').replaceChildren(...deck.slides.map(x => {
+        const label = document.createElement('label'); label.className = 'emby-checkbox-label'; label.innerHTML = '<input is="emby-checkbox" type="checkbox" /><span></span>';
+        label.firstChild.dataset.slide = x.id; label.lastChild.textContent = x.name; return label;
+      }));
+      show(c);
+    } catch { Dashboard.alert('The settings could not be loaded.'); }
+    Dashboard.hideLoadingMsg();
+  });
+  page.querySelector('form').addEventListener('submit', async e => {
+    e.preventDefault();
+    if (!slideBoxes().some(i => i.checked)) return Dashboard.alert('At least one slide has to stay on.');
+    Dashboard.showLoadingMsg();
+    try {
+      const c = await ApiClient.getPluginConfiguration(ID), off = new Set(c.DisabledSlides);
+      fields().forEach(i => { if (valueOf(i) !== loaded[i.id]) c[i.id] = valueOf(i); });
+      c.ShareSecret = $('#NewLinks').checked ? 'new' : '';
+      slideBoxes().forEach(i => { if (i.checked !== loaded['slide ' + i.dataset.slide]) i.checked ? off.delete(i.dataset.slide) : off.add(i.dataset.slide); });   // ids this version does not know stay stored
+      c.DisabledSlides = [...off];
+      Dashboard.processPluginConfigurationUpdateResult(await ApiClient.updatePluginConfiguration(ID, c));
+      show(await ApiClient.getPluginConfiguration(ID));
+    } catch { Dashboard.hideLoadingMsg(); Dashboard.alert('Saving failed. Please check your input.'); }
+  });
+})();
+</script></div></body></html>

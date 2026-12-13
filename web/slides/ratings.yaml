@@ -1,0 +1,31 @@
+# How good the watched movies are according to IMDb and Rotten Tomatoes (ratings() in build_stats.py)
+when: ratings
+data: ratings
+teaser: "<div>Das Internet hat<br>zu allem eine Meinung.<small>Auch zu deinen Filmen.</small></div>"
+title: Deine Filme im Urteil
+
+steps:
+  - count: avg
+    decimals: 1
+    unit: { one: von 10 Punkten, other: von 10 Punkten }
+
+  - text: "So gut sind deine Filme bei IMDb im Schnitt bewertet."
+
+  - when: median
+    note:
+      - choose:
+          - { when: avg == median, text: "Genau wie beim typischen User." }
+          - { text: "Beim typischen User sind es {median|decimal}." }
+      - { when: avg >= 7.3, text: " Da hat jemand Geschmack." }
+
+  - posters:
+      - { poster: best.poster, value: "{best.imdb|decimal}", label: Dein bester Film, title: "{best.title}" }
+      - { poster: worst.poster, value: "{worst.imdb|decimal}", label: Dein schlechtester Film, title: "{worst.title}" }
+
+  - when: fresh_pct
+    point: "{fresh_pct}&nbsp;% deiner Filme kamen bei den Kritikern gut an."
+    text: { when: fresh_pct < 50, text: "Kritiker werden eh überbewertet." }
+
+  - when: split
+    point: "Bei {split.title|quote} waren sich Kritiker und Publikum nicht einig."
+    text: "{split.critics}&nbsp;% der Kritiker mochten ihn, aber {split.audience}&nbsp;% der Zuschauer. Und was sagst du?"

@@ -1,0 +1,59 @@
+# Order of the slides. One id per slide = file name in this folder (<id>.yaml).
+# A slide is left out when its data is missing (`when` in the slide file) or when it is switched off (`enabled: false` there).
+order:
+  # your time
+  - intro
+  - watchtime
+  - months
+  - days
+  - binge
+  # what you watch
+  - mix
+  - genres
+  - series
+  - series_facts
+  - top_series
+  - top_anime
+  - movies
+  - ratings
+  - top_movies
+  # how you watch
+  - finish_rate
+  - first_last
+  # you and the server
+  - match
+  - watch_party
+  - requests
+  - gift
+  # "years" shows numbers of earlier slides, so it has to stay near the end (spoilers)
+  - years
+  - summary
+
+# Not converted yet: these are still built in index.html (buildSlides).
+legacy: [intro, watchtime, days, mix, genres, top_series, top_anime, top_movies,
+         finish_rate, years]
+
+# Names in the settings of the plugin, where slides can be switched off. Every slide needs one. Settings are stored by id:
+# never rename an id and never use an old one for another slide, otherwise an update switches the wrong slide off.
+names:
+  intro: Start
+  watchtime: Deine Watchtime
+  months: Dein Jahr in Monaten
+  days: Deine Tage
+  binge: Binge-Rekord
+  mix: Deine Mischung
+  genres: Deine Genres
+  series: Deine Serien
+  series_facts: Deine Serien, genauer
+  top_series: Meistgeschaut · Serien
+  top_anime: Meistgeschaut · Anime
+  movies: Deine Filme
+  ratings: Deine Filme im Urteil
+  top_movies: Meistgeschaut · Filme
+  finish_rate: Durchhaltevermögen
+  match: Dein Match
+  watch_party: Deine Watch-Partys
+  requests: Dein Wunschzettel
+  gift: Dein Geschenk an den Server
+  years: Jahr für Jahr
+  summary: Zusammenfassung (mit Teilen-Knopf)

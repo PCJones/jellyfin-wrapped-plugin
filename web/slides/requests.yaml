@@ -1,0 +1,46 @@
+# Movies and series the user requested in Seerr, and how many of them were never watched
+when: requests
+data: requests
+title: Dein Wunschzettel
+
+steps:
+  - count: count
+    unit: { one: Wunsch, other: Wünsche }
+
+  - text:
+      - "hast du {year} abgegeben, "
+      - { when: movies == count and count > 1, text: "alles Filme" }
+      - { when: tv == count and count > 1, text: "alles Serien" }
+      - choose:
+          - { when: (movies == count or tv == count) and count > 1, text: "" }
+          - { when: movies == 1, text: "einen Film" }
+          - { when: movies > 1, text: "{movies} Filme" }
+      - { when: movies > 0 and tv > 0, text: " und " }
+      - choose:
+          - { when: (movies == count or tv == count) and count > 1, text: "" }
+          - { when: tv == 1, text: "eine Serie" }
+          - { when: tv > 1, text: "{tv} Serien" }
+      - "."
+
+  - when: rank
+    note: "Damit bist du auf Platz&nbsp;{rank}."
+
+  - when: never_watched > 0
+    point:
+      choose:
+        - { when: never_watched == count and count == 1, text: "Und dann hast du ihn nie angeschaut. 👀" }
+        - { when: never_watched == count, text: "Davon hast du dann nichts angeschaut. 👀" }
+        - { when: never_watched == 1, text: "Einen davon hast du dann nie angeschaut. 👀" }
+        - { text: "{never_watched} davon hast du dann nie angeschaut. 👀" }
+    text:
+      choose:
+        - { when: never_watched == 1, text: "{never_examples.0|quote}." }
+        - { when: never_watched == 2, text: "{never_examples|quote_and}." }
+        - { text: "Zum Beispiel {never_examples|quote_and}." }
+
+  - when: watched_all
+    point: Und du hast alles davon angeschaut.
+    text: So muss das.
+
+leaderboards:
+  - { data: requests, title: "Wünsche {year}" }

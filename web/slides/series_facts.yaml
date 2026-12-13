@@ -1,0 +1,101 @@
+# Finished series, then the 2-3 most unusual facts (chosen by series_facts in build_stats.py)
+when: series_facts.0
+data: series_done
+title: Deine Serien, genauer
+
+steps:
+  - when: count >= 1
+    count: count
+    unit: { one: Serie durchgeschaut, other: Serien durchgeschaut }
+  - when: count == 0 and seasons >= 1
+    count: seasons
+    unit: { one: Staffel durchgeschaut, other: Staffeln durchgeschaut }
+  - when: count == 0 and seasons == 0
+    count: episodes
+    unit: { one: Folge geschaut, other: Folgen geschaut }
+
+  - when: count >= 1
+    note:
+      - "Der typische User schafft {median}."
+      - { when: count > median and rank, text: " Du bist auf Platz&nbsp;{rank}." }
+
+  # The bold line is always a full sentence that can be understood on its own, never just a title or a key figure.
+  - each: series_facts
+    only: chosen
+    by: k                              # kind of fact → texts below
+    points:
+      trend:                           # first one on the server, others followed
+        point: "{title|quote} hast du zuerst entdeckt."
+        text: "{followers} andere auf {server} haben es dir nachgemacht."
+
+      fan:                             # clearly the most episodes of a popular series
+        point: "Niemand schaut mehr {title|quote} als du."
+        text: "{eps} Folgen. Platz 2 kommt auf {second}."
+
+      almost:                          # only the final episode is missing
+        point: "Bei {title|quote} fehlt dir nur noch die letzte Folge."
+        text: Na los.
+
+      late:                            # started when others had already finished it
+        point: "{title|quote} hast du erst angefangen, als {count} andere schon durch waren."
+        text: Besser spät als nie.
+
+      season_day:                      # a whole season in one day
+        point: "Staffel {season} von {title|quote} hast du an einem Tag geschaut."
+        text: "Alle {eps} Folgen. War eh schlechtes Wetter."
+
+      repeat:                          # same episode at least 3 times
+        point: "Eine Folge {title|quote} hast du {plays}× geschaut."
+        text: Kannst du sie schon mitsprechen?
+
+      prev:                            # most watched series of last year
+        point: "Letztes Jahr war {title|quote} deine Nummer 1."
+        text:
+          choose:
+            - { when: eps_now == 0, text: "Dieses Jahr hast du keine einzige Folge davon geschaut." }
+            - { when: eps_now * 2 < eps, text: "Dieses Jahr waren es statt {eps} nur noch {eps_now} {eps_now|plural:Folge:Folgen}." }
+            - { when: eps_now > eps, text: "Dieses Jahr waren es sogar {eps_now} statt {eps} Folgen." }
+            - { text: "Dieses Jahr kamen noch mal {eps_now} Folgen dazu." }
+
+      fresh:                           # watched within two days after release
+        point: "{count} Folgen hast du direkt nach Erscheinen geschaut."
+        text: "Am häufigsten {title|quote}. Bitte nicht spoilern!"
+
+      week:                            # many different series in one week
+        point: "In einer einzigen Woche hast du {count} verschiedene Serien geschaut."
+        text: Und, alle noch auseinandergehalten?
+
+      fast:                            # finished series with the most episodes per day
+        point:
+          choose:
+            - { when: days == 1, text: "{title|quote} hast du an einem Tag durchgeschaut." }
+            - { text: "{title|quote} hast du in {days} Tagen durchgeschaut." }
+        text: "Das waren {eps} Folgen."
+
+      solo:                            # nobody else watches it
+        point:
+          choose:
+            - { when: count == 1, text: "{examples.0|quote} schaut auf {server} sonst niemand." }
+            - { text: "{count} deiner Serien schaut auf {server} sonst niemand." }
+        text:
+          choose:
+            - { when: count == 1, text: Geheimtipp oder Fehlgriff? }
+            - { text: "Zum Beispiel {examples|quote}." }
+
+      oldest:
+        point: "Deine älteste Serie ist von {year|raw}."
+        text:
+          - "{title|quote}. "
+          - choose:
+              - { when: this_year - year >= 50, text: Älter als die meisten hier. }
+              - { text: Damals noch mit Werbepause. }
+
+      one_episode:                     # filler, only when there is nothing better
+        point:
+          choose:
+            - { when: count == 1, text: "{examples.0|quote} hast du nach einer Folge abgebrochen." }
+            - { text: "{count} Serien hast du nach einer Folge abgebrochen." }
+        text: { when: count > 1, text: "Zum Beispiel {examples|quote}." }
+
+leaderboards:
+  - { data: series_done, title: Durchgeschaut }

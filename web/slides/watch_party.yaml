@@ -1,0 +1,51 @@
+# Watched together with others: same episode or movie started within a few minutes (party() in build_stats.py).
+# Only exists for users who really do this regularly, everybody else never sees the slide.
+when: party
+data: party
+teaser: Allein geschaut?<br>Nicht immer.
+title: Deine Watch-Partys
+
+steps:
+  - count: days
+    unit: { one: Tag, other: Tage }
+
+  - text: hast du zusammen mit anderen geschaut.
+
+  - note:
+      - "Das waren {hours} {hours|plural:Stunde:Stunden}"
+      - choose:
+          - { when: share_pct < 10, text: "." }          # a tiny share is not worth mentioning
+          - { when: share_pct >= 85, text: ", fast deine ganze Watchtime." }
+          - { when: share_pct >= 70, text: ", rund drei Viertel deiner Watchtime." }
+          - { when: share_pct >= 62, text: ", rund zwei Drittel deiner Watchtime." }
+          - { when: share_pct >= 55, text: ", mehr als die Hälfte deiner Watchtime." }
+          - { when: share_pct >= 45, text: ", rund die Hälfte deiner Watchtime." }
+          - { when: share_pct >= 38, text: ", {share_pct}&nbsp;% deiner Watchtime." }
+          - { when: share_pct >= 30, text: ", rund ein Drittel deiner Watchtime." }
+          - { when: share_pct >= 22, text: ", rund ein Viertel deiner Watchtime." }
+          - { text: ", {share_pct}&nbsp;% deiner Watchtime." }
+
+  - point: "Am häufigsten war {partners.0.name} dabei."
+    text:
+      - "Bei {partners.0.count} Folgen und Filmen."
+      - { when: partners.1, text: " Danach kommt {partners.1.name} mit {partners.1.count}." }
+
+  - when: crew
+    point: "Deine Stammrunde sind {crew.names|and}."
+    text:
+      - "{crew.count} Folgen und Filme habt ihr "
+      - choose:
+          - { when: crew.size == 3, text: "zu dritt" }
+          - { when: crew.size == 4, text: "zu viert" }
+          - { when: crew.size == 5, text: "zu fünft" }
+          - { text: "mit {crew.size} Leuten" }
+      - " geschaut, am häufigsten {crew.title|quote}."
+
+  - when: biggest
+    point:
+      choose:
+        - { when: biggest.size == 3, text: "Eure größte Runde war zu dritt." }
+        - { when: biggest.size == 4, text: "Eure größte Runde war zu viert." }
+        - { when: biggest.size == 5, text: "Eure größte Runde war zu fünft." }
+        - { text: "In eurer größten Runde wart ihr {biggest.size}." }
+    text: "Am {biggest.date|date} mit {biggest.names|and}. Es lief {biggest.title|quote}."

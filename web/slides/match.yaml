@@ -1,0 +1,38 @@
+# The user with the most similar taste (share of common titles), plus the overlap with COMPARE_USER (.env)
+when: soulmate.match_pct >= 5 and soulmate.common >= 3
+data: soulmate
+teaser: "Irgendwer auf {server}<br>tickt genau wie du."
+title: Dein Match
+
+steps:
+  - headline: "{name}"
+
+  - text: "<b>{common} Filme und Serien</b> habt ihr beide geschaut."
+
+  # share of everything the two watched, in words
+  - note:
+      choose:
+        - { when: match_pct >= 50, text: "Das ist mehr als die Hälfte von allem, was ihr zwei dieses Jahr geschaut habt." }
+        - { when: match_pct >= 45, text: "Das ist fast die Hälfte von allem, was ihr zwei dieses Jahr geschaut habt." }
+        - { when: match_pct >= 30, text: "Das ist rund ein Drittel von allem, was ihr zwei dieses Jahr geschaut habt." }
+        - { when: match_pct >= 22, text: "Das ist rund ein Viertel von allem, was ihr zwei dieses Jahr geschaut habt." }
+        - { text: "Das ist jeder {100 / match_pct|round}. Titel von allem, was ihr zwei dieses Jahr geschaut habt." }
+
+  # ordered by shared watchtime
+  - point: "Am meisten habt ihr beide {examples.0|quote} geschaut."
+    text: "Danach kommen {runners_up|quote_and}."
+
+  - when: compare and not is_compare_user and compare.common > 1
+    point: "Mit {compare.name} hast du {compare.common} Titel gemeinsam."
+    text:
+      - "Am meisten habt ihr {compare.examples.0|quote} geschaut."
+      - { when: compare.rank, text: " Damit bist du auf Platz&nbsp;{compare.rank}." }
+  - when: compare and not is_compare_user and compare.common == 1
+    point: "Mit {compare.name} hast du nur einen einzigen Titel gemeinsam."
+    text: "{compare.examples.0|quote}."
+  - when: compare and not is_compare_user and compare.common == 0
+    point: "Mit {compare.name} hast du keinen einzigen Titel gemeinsam."
+    text: Ihr lebt in getrennten Welten.
+
+leaderboards:
+  - { data: compare, title: "Gemeinsam mit {compare.name}" }

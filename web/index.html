@@ -1,0 +1,1364 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d0b14">
+<title>Wrapped</title>
+<style>
+:root { color-scheme: dark; --fg:#f6f3fb; --muted:rgba(246,243,251,.78); --faint:rgba(246,243,251,.55);
+        --line:rgba(246,243,251,.18); --a:#a35cff; --b:#ff5c8a; --H:100dvh; }
+* { box-sizing:border-box; margin:0; padding:0; }
+html, body { height:100%; background:#000; color:var(--fg); overflow:hidden;
+  font:16px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; -webkit-tap-highlight-color:transparent; }
+@property --a { syntax:'<color>'; inherits:true; initial-value:#a35cff; }
+@property --b { syntax:'<color>'; inherits:true; initial-value:#ff5c8a; }
+#stage { position:relative; height:var(--H); width:min(100vw, calc(var(--H) * .5625)); margin:0 auto; overflow:hidden;
+  container-type:size; background:linear-gradient(160deg,var(--a) -40%,#0d0b14 45%,#0d0b14 70%,var(--b) 170%); transition:--a 1.1s ease, --b 1.1s ease; }
+@media (min-width:600px) and (min-height:500px) { :root { --H:min(100dvh - 32px, 1000px); } body { display:flex; align-items:center; }
+  #stage { border-radius:18px; } }
+/* Fallbacks for old Chromium engines (Jellyfin Media Player 1.x = Qt 5.15 / Chromium 83–87): without dvh, --H would be invalid → stage 0 px high */
+@supports not (height:100dvh) { :root { --H:100vh; }
+  @media (min-width:600px) and (min-height:500px) { :root { --H:min(100vh - 32px, 1000px); } } }
+@supports not (aspect-ratio:1) { .feature .poster { padding-top:54%; } .li .p { height:2.7em; } }
+@supports not (container-type:size) { @media (max-height:880px) { .board .x.extra { display:none; } }
+  @media (min-width:600px) and (min-height:500px) and (max-height:912px) { .board .x.extra { display:none; } } }
+/* All sizes relative to the card: grows with the screen */
+#stage > * { font-size:min(4.3vw, calc(var(--H) * .020)); font-size:min(4.3cqw, 2.0cqh); }   /* 2.0 % of height: desktop (9:16) gets as many lines as a 390×844 phone */
+.prog { position:absolute; top:calc(.6em + env(safe-area-inset-top)); left:.75em; right:.75em; height:3px; border-radius:2px;
+  background:var(--line); overflow:hidden; z-index:8; }
+.prog b { display:block; height:100%; width:0; background:var(--fg); border-radius:2px; }
+.prog.done b { background:var(--fg); }
+.prog.wait { animation:waitpulse .5s ease; }
+@keyframes waitpulse { 50% { box-shadow:0 0 0 3px rgba(246,243,251,.35); } }
+.bar path { fill:rgba(246,243,251,.24); transition:fill .9s ease; }
+.peaktxt { margin-top:.6em; display:flex; flex-direction:column; gap:.3em; }
+.slide .peaktxt > [data-auto]:not(.in):not(.rsv) { display:none; }
+.slide:has(.peakmark.in) .bar.peak path, .slide.has-peak .bar.peak path { fill:var(--a); }
+.pk { fill:var(--fg) !important; font-size:14px !important; font-weight:800; transition:opacity .5s; }
+.pk { opacity:0; transition:opacity .6s ease; }
+.bv, .pk { paint-order:stroke; stroke:#0d0b14; stroke-width:4px; stroke-linejoin:round; }
+.bv { font-size:12px !important; fill:rgba(246,243,251,.85) !important; font-variant-numeric:tabular-nums; }
+.bv { opacity:0; }
+.slide:has(.valsmark.in) .bv, .slide.has-vals .bv { opacity:1; animation:fade .5s both; animation-delay:calc(var(--d) * .5); }
+.slide:has(.peakmark.in) .pk, .slide.has-peak .pk { opacity:1; }
+.slide .ln-m { display:none; } .slide:has(.medline.in) .ln-m { display:inline; }
+.slide .ln-y { display:none; } .slide:has(.y25line.in) .ln-y { display:inline; }
+.slide:has(.y25line.in) .ln-m { opacity:.5; transition:opacity .8s; }
+/* same without :has() (old engines), classes set by syncHas() */
+.slide.has-med .ln-m, .slide.has-y25 .ln-y { display:inline; }
+.slide.has-y25 .ln-m { opacity:.5; transition:opacity .8s; }
+.addl { display:flex; gap:.6em; align-items:flex-start; font-size:1.04em; color:var(--muted); margin-top:.3em; }
+.addl > i { flex:none; width:1.1em; height:.25em; border-radius:2px; margin-top:.6em; }
+.addl b { color:var(--fg); display:block; }
+.ctrack { position:relative; }
+.ctrack .cbar, .ctrack .mbar { position:absolute; left:0; top:0; bottom:0; border-radius:999px; transform:scaleX(0); transform-origin:left; }
+.ctrack .cbar { transform:scaleX(var(--p,0)); }   /* grows in step with its counter (countUp, data-bar) */
+/* Mix: two bars per category – you (coloured) and typical user (grey), number right at the bar end.
+   Transform animations only (run on the GPU, no per-frame layout → no jank). */
+.catrow .cn { font-size:1.2em; font-weight:700; }
+.pair { position:relative; height:1.3em; margin-top:.2em; }
+.catrow .pb { position:absolute; left:0; top:50%; width:var(--w); border-radius:999px; transform-origin:left; }
+.catrow .pb.cbar { height:.8em; margin-top:-.4em; transform:scaleX(var(--p, 0)); opacity:1; }   /* grows in step with its counter */
+.catrow .pb.mbar { height:.5em; margin-top:-.25em; background:rgba(246,243,251,.38); transform:scaleX(0); }
+.catrow.in .pb.mbar { animation:growX2 .8s cubic-bezier(.25,.6,.3,1) .2s both; }   /* 0.8 s */
+/* Number travels with the bar end: layer as wide as the row, shifted by (p−1)·bar width */
+.pair .pl { position:absolute; inset:0; padding-left:calc(var(--w) + .5em); display:flex; align-items:center; transform:translateX(calc((var(--p, 1) - 1) * var(--w))); }
+.pair.me .pl { transform:translateX(calc((var(--p, 0) - 1) * var(--w))); }
+.pair .pv { white-space:nowrap; font-variant-numeric:tabular-nums; }
+.pair.me .pv { font-weight:700; } .pair.tq .pv { color:var(--muted); font-size:.85em; }
+/* Comparison in the same bar: grey first (typical user), then your colour on top, semi-transparent */
+.ctrack .mbar { background:rgba(246,243,251,.38); }
+.ctrack .cbar { opacity:.78; }
+.catrow.in .mbar { animation:growX2 1s cubic-bezier(.25,.6,.3,1) .2s both; }
+.catrow .mleg { margin-top:.35em; }
+.catres { margin-top:.8em; }
+.mleg { font-size:.85em; color:var(--muted); display:flex; align-items:center; gap:1.2em; }
+.mleg span { display:flex; align-items:center; gap:.45em; }
+.mleg i { width:1.2em; height:.45em; border-radius:2px; }
+.mleg .tq { background:rgba(246,243,251,.38); } .mleg .du { background:linear-gradient(90deg,#7c9cff,#ff6fb5,#ffd23f); }
+.catres { margin-top:0; }
+.li.win { background:rgba(246,243,251,.1); border-radius:8px; padding:.3em; margin-top:.3em; }
+.li.win .t { font-weight:800; font-size:1.1em; } .li.win .p { width:2.4em; }
+.cats { display:flex; flex-direction:column; gap:1em; }
+/* Series top: places are there from the start (empty rows with number); the series fall in one by one in random order
+   from the top into their row, place 1 last. Then episodes/hours of the row. Only transform/opacity. */
+.shuf { --rh:3.2em; display:flex; flex-direction:column; margin-top:.4em; }
+.shuf.dense { --rh:2.55em; } .shuf.dense .srow .p { width:1.45em; }   /* more than 5 places: all rows slightly flatter */
+.srow { height:var(--rh); border-radius:8px; padding:0 .3em; transition:background .5s; }
+/* Row design (empty place) stays until the entry lands (.hit) – the target row gives nothing away while falling.
+   Countdown list (movies) has no .hit: there the row design stays when filled too (list feel). */
+.srow:not(.hit) { background:rgba(246,243,251,.035); }
+.srow + .srow { margin-top:2px; }
+.srow .rw { flex:1; min-width:0; height:100%; }
+.srow .reel { height:100%; display:flex; align-items:center; gap:.6em; }
+.srow { position:relative; }
+/* Fall from the top edge of the card (--fall, measured by JS) into the row, above everything; gravity (ease-in),
+   duration grows with the square root of the fall height (--ft). Fade-in only in the first fifth. Impact = .hit:
+   title squashes, row flashes in the slide colour. Top 3 (.top3): stronger, place number jumps, list shakes (.shake). */
+.srow .rw { opacity:0; }
+/* Title and number stay on their own layer permanently: otherwise the browser switches font smoothing after the fade-in
+   and the text looks "fully there" only afterwards */
+.srow.done { z-index:3; }
+.srow.done .rw { opacity:1; animation:fall var(--ft, .5s) cubic-bezier(.55,.085,.68,.53) both; }
+.srow.done:not(.hit) .reel { animation:fadein calc(var(--ft, .5s) * .2) linear both; }
+/* Countdown lists: text fades in via its COLOUR, not via opacity/movement. This way the text is drawn normally the whole time
+   – no "suddenly gets sharp" at the end. Poster (image) fades in via opacity. */
+.shuf[data-order="countdown"] .srow .rw, .shuf[data-order="countdown"] .srow.done .rw { opacity:1; animation:none; }   /* no falling (that only applies to the series list) */
+.shuf[data-order="countdown"] .srow .t, .shuf[data-order="countdown"] .srow .v { color:transparent; }
+.shuf[data-order="countdown"] .srow .p { opacity:0; }
+.shuf[data-order="countdown"] .srow.done .t { color:var(--fg); transition:color .35s ease-out; }
+.shuf[data-order="countdown"] .srow.done .p { opacity:1; transition:opacity .35s ease-out; }
+.shuf[data-order="countdown"] .srow.done .reel { animation:none; }
+@keyframes slidein { 0% { opacity:0; transform:translateX(-.8em); } 45% { opacity:1; } }   /* title is fully there before the number comes */
+@keyframes fall { from { transform:translateY(var(--fall, -2em)); } }
+@keyframes fadein { from { opacity:0; } }
+.srow .reel { transform-origin:50% 100%; }
+.srow.hit .reel { animation:thud .35s cubic-bezier(.3,1.4,.5,1); }
+.srow.top3.hit .reel { animation:thud2 .5s cubic-bezier(.3,1.5,.5,1); }
+@keyframes thud { 0% { transform:scale(1.03, .86); } 100% { transform:none; } }
+@keyframes thud2 { 0% { transform:scale(1.07, .72); } 45% { transform:scale(.98, 1.06); } 100% { transform:none; } }
+.srow::after { content:''; position:absolute; inset:0; border-radius:8px; background:var(--a); opacity:0; pointer-events:none; }
+.srow.hit::after { animation:flash .7s ease-out; }
+.srow.top3.hit::after { animation:flash2 1s ease-out; }
+@keyframes flash { from { opacity:.22; } to { opacity:0; } }
+@keyframes flash2 { from { opacity:.55; } to { opacity:0; } }
+.srow.top3.hit .n { animation:npop .5s cubic-bezier(.3,1.6,.5,1); color:var(--fg, #fff); }
+@keyframes npop { from { transform:scale(1.7); } }
+.shuf.shake .srow { animation:shake .38s linear; }
+@keyframes shake { 15% { transform:translate(-3px, 2px); } 35% { transform:translate(3px, -1px); } 55% { transform:translate(-2px, 1px); } 75% { transform:translate(1px, 0); } }
+.srow .v { opacity:0; } .srow.hit .v { opacity:1; transition:opacity .4s .25s; }
+.shuf[data-order="countdown"] .srow .v { opacity:1; }
+.shuf[data-order="countdown"] .srow.done .v { color:var(--muted); transition:color .35s ease-out .35s; }
+.shuf[data-order="countdown"] .srow.done.yes .v { color:var(--fg); }
+/* Place 1 has its final look from the moment it appears – nothing changes afterwards (changing looked jerky) */
+.shuf .srow.done[data-rank="0"] { background:rgba(246,243,251,.1); }
+.shuf .srow[data-rank="0"] .t { font-size:1.1em; font-weight:800; }
+.slide.expanded .shuf.x30 .srow[hidden] { display:flex; } .slide.expanded .shuf.x30 .srow[hidden] .rw, .slide.expanded .shuf.x30 .srow[hidden] .v { opacity:1; animation:none; }
+.srow.top3 .t { font-weight:800; }   /* Top 3 bold like place 1 in the movies (.li.win .t), not 900 */
+.srow.top3 .v { font-weight:900; }   /* Top 3: episodes/hours bold, title normal */   /* like place 1 in the movies (.li.win .t) */
+@keyframes growX2 { from { transform:scaleX(0); } to { transform:scaleX(1); } }
+.catrow .cl { display:flex; justify-content:space-between; align-items:baseline; }
+.catrow .cl b { font-size:1.2em; } .catrow .cl span { color:var(--muted); font-size:.9em; }
+.ctrack { height:.8em; border-radius:999px; background:rgba(246,243,251,.1); margin:.25em 0; overflow:hidden; }
+.cbar { height:100%; border-radius:999px; }
+.top { position:absolute; top:calc(1.2em + env(safe-area-inset-top)); left:1.2em; right:1.2em; z-index:8; display:flex;
+  justify-content:space-between; align-items:center; color:var(--muted); pointer-events:none; }
+.top span { font-size:.8em; }
+.top select { pointer-events:auto; appearance:none; -webkit-appearance:none; background:transparent; color:var(--muted); border:0;
+  font:inherit; font-size:.8em; text-align:right; padding:.3em 0; max-width:9em; cursor:pointer; }
+.top select option { background:#0d0b14; color:var(--fg); }
+#pick:not(:empty)::after { content:'▾'; font-size:.7em; color:var(--muted); margin-left:.3em; }
+#slides { position:absolute; top:0; right:0; bottom:0; left:0; }
+.slide { position:absolute; top:0; right:0; bottom:0; left:0; padding:calc(3.4em + env(safe-area-inset-top)) 1.2em calc(1em + env(safe-area-inset-bottom));
+  display:flex; flex-direction:column; opacity:0; pointer-events:none; transition:opacity .35s; }
+.slide.on { opacity:1; pointer-events:auto; transition:opacity .5s ease; }
+.slide.on.wait .hero > :not(.teaser), .slide.on.wait .foot, .slide.on.wait .board { opacity:0; }
+.slide.resetting, .slide.resetting * { transition:none !important; animation:none !important; }
+/* Headline (kicker) appears only once the first main content is there (its space is always reserved) */
+.slide .hero > .kicker:not([data-auto]) { opacity:0; transition:opacity .7s ease; }   /* only the slide headline, not „Deine Top N“ */
+.slide.kick .hero > .kicker:not([data-auto]) { opacity:1; }
+/* Teaser: stands large in the middle before the actual content, then disappears (not part of the finished slide) */
+.hero > .teaser { position:absolute; left:1.2em; right:1.2em; top:0; bottom:0; display:flex; align-items:center; justify-content:center;
+  text-align:center; font-size:1.9em; font-weight:800; line-height:1.15; letter-spacing:-.02em; opacity:0; pointer-events:none;
+  transition:opacity .5s ease; animation:none !important; }
+.hero { position:relative; }
+.slide.has-teaser:not(.play) .hero > :not(.teaser), .slide.has-teaser:not(.play) .foot { opacity:0; }
+.hero > .teaser .tbig { display:block; font-size:2.4em; font-weight:900; line-height:1; letter-spacing:-.04em; margin-bottom:.15em; color:var(--fg); }
+.hero > .teaser small { display:block; font-size:.5em; font-weight:500; color:var(--muted); margin-top:.6em; letter-spacing:0; }
+/* Teaser only after the slide change (colour flows, calm) – not while the old slide is still fading out */
+.slide.teasing .hero > .teaser { opacity:1; }
+.slide.teasing .hero > :not(.teaser), .slide.teasing .foot { opacity:0; transition:none; }
+.slide.play .hero > .kicker { animation:none; }
+.hero { flex:1 0 auto; display:flex; flex-direction:column; justify-content:center; justify-content:safe center; gap:.6em; }
+.slide { overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none; }
+.slide::-webkit-scrollbar { display:none; }
+.more { position:absolute; left:0; right:0; bottom:calc(.9em + env(safe-area-inset-bottom)); text-align:center; z-index:7; pointer-events:none;
+  opacity:0; visibility:hidden; transition:opacity .3s, visibility .3s; }
+.more.on { opacity:1; visibility:visible; }
+.more .pill { pointer-events:auto; font:inherit; font-weight:700; color:#0d0b14; background:var(--fg); border:0; border-radius:999px; padding:.5em 1.5em; cursor:pointer; box-shadow:0 .2em 1.2em rgba(0,0,0,.6); }
+.slide.expanded::after { content:''; display:block; flex:none; height:3.4em; }   /* Space below the list so that „Weiter ›“ does not cover a row */
+.kicker { font-size:.8em; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); font-weight:700; }
+h2 { font-size:1.65em; line-height:1.12; letter-spacing:-.02em; font-weight:800; }
+/* Large text main content; shrunk with proportionally narrower width → identical line breaks, transition is pure scaling */
+h2.lead { font-size:2.4em; transform-origin:0 0; }
+h2.lead.shrunk { font-size:1.65em; max-width:calc(100% * 1.65 / 2.4); }
+.big { font-size:5em; font-weight:900; line-height:.95; letter-spacing:-.04em; font-variant-numeric:tabular-nums; }
+/* Percent sign belongs to the number: large, slightly smaller than the digits */
+.big .pc { font-size:.62em; letter-spacing:0; margin-left:.03em; }
+.big .pc + small { margin-left:.45em; }
+.big small { font-size:.3em; font-weight:700; letter-spacing:0; margin-left:.4em; }   /* Unit not too close to the number (was .15em) */
+.sub { font-size:1.08em; color:var(--fg); }
+.note { font-size:1.04em; color:var(--muted); }
+.rank { display:inline-block; align-self:flex-start; background:var(--fg); color:#0d0b14; font-weight:800; font-size:.95em;
+  padding:.25em .7em; border-radius:999px; }
+.chips { display:flex; flex-wrap:wrap; gap:.4em; }
+.chip { border:1px solid var(--line); border-radius:999px; padding:.25em .65em; font-size:.85em; color:var(--muted); }
+.chip b { color:var(--fg); }
+.grid2 { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:.7em; }
+.grid2 > .stat { display:flex; flex-direction:column; justify-content:flex-end; }   /* labels of one row always level, however long a value is */
+/* no single leftover word on the last line; headlines balanced */
+h2, .teaser, .addl b { text-wrap:balance; } .sub, .note, .addl, .eq { text-wrap:pretty; }
+.stat b { display:block; font-size:1.6em; font-weight:800; line-height:1.1; font-variant-numeric:tabular-nums; }
+.stat span { font-size:.88em; color:var(--muted); }
+.poster { border-radius:8px; background:#222 center/cover; aspect-ratio:2/3; box-shadow:0 8px 24px rgba(0,0,0,.5); }
+/* two posters side by side (block `posters`): score on the poster, label and title below */
+.posters { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:.9em; margin-top:.5em; }
+.posters .poster { width:6.6em; max-width:100%; display:flex; align-items:flex-end; overflow:hidden; }
+.posters .poster i { font-style:normal; flex:1; padding:1.1em .3em .12em .35em; font-size:1.9em; line-height:1.1; font-weight:800; font-variant-numeric:tabular-nums; background:linear-gradient(transparent, rgba(0,0,0,.85)); }
+.posters .pst > span { display:block; margin-top:.5em; font-size:.88em; color:var(--muted); }
+.posters .pst > b { display:block; line-height:1.2; text-wrap:balance; }
+.feature { display:flex; gap:.9em; align-items:flex-end; }
+.feature .poster { width:36%; flex:none; }
+.list { display:flex; flex-direction:column; gap:.35em; }
+.li { display:flex; align-items:center; gap:.6em; font-size:.95em; }
+.li .n { width:1.4em; text-align:right; font-weight:800; color:var(--muted); font-variant-numeric:tabular-nums; }
+.li .p { width:1.8em; flex:none; border-radius:4px; aspect-ratio:2/3; background:#222 center/cover; }
+.li .t { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.li .v { color:var(--muted); font-size:.92em; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.li.dim { opacity:.45; }
+.srow.dim:not(.done) { opacity:1; }   /* empty row does not reveal in advance whether you know the title */
+.li.top1 { background:rgba(246,243,251,.1); border-radius:8px; padding:.2em .3em; margin:0 -.3em; }   /* Most watched: place 1 highlighted without getting taller (room for „Top 30“) */
+.li.top1 .t { font-weight:800; }
+.gbar { height:.5em; border-radius:4px; background:var(--fg); }
+.board { flex:none; margin-top:.7em; border-top:1px solid var(--line); padding-top:.4em; font-size:.88em; color:var(--muted);   /* smallest font on phones raised; 78 % instead of 55 %: contrast ≈ 9:1 */
+  display:grid; grid-template-columns:auto 1fr auto; column-gap:.8em; row-gap:.05em; font-variant-numeric:tabular-nums; }
+.board .h { grid-column:1/-1; text-transform:uppercase; letter-spacing:.06em; font-size:.87em; margin-bottom:.15em; }
+.board .me { color:var(--fg); font-weight:700; }
+.board .r { text-align:right; white-space:nowrap; }
+.board { grid-template-columns:auto minmax(0,1fr) auto; }
+.board .x > span:nth-child(2) { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.board .x { display:contents; }
+.srow[hidden] { display:none; } .slide [data-opt].off { display:none !important; }
+.board .x.cut { display:none; } .slide.expanded .board .x.cut:not(.pin) { display:contents; }   /* hidden for lack of space (fitShuf), visible again when expanded */
+.page { flex:0 0 auto; min-height:100%; display:flex; flex-direction:column; }
+.board-more { margin-top:0; border-top:0; padding-top:0; }
+.board { grid-template-columns:1.8em minmax(0,1fr) auto !important; }
+.board .h { display:flex; justify-content:space-between; align-items:center; }
+.top20 { pointer-events:auto; font:inherit; font-size:1.1em; font-weight:700; letter-spacing:0; text-transform:none; color:#0d0b14;
+  background:var(--fg); border:0; border-radius:999px; padding:.3em .9em; cursor:pointer; white-space:nowrap; flex:none; }
+.foot.in .top20 { animation:pulse2 .7s ease-in-out 1s 2; }
+@keyframes pulse2 { 50% { transform:scale(1.08); box-shadow:0 0 0 6px rgba(246,243,251,.18); } }
+.slide.expanded .top20 { visibility:hidden; }
+#stage::after { content:''; position:absolute; left:0; right:0; top:0; height:calc(4.2em + env(safe-area-inset-top)); z-index:6; pointer-events:none;
+  background:linear-gradient(rgba(13,11,20,.95) 55%, rgba(13,11,20,0)); opacity:0; transition:opacity .3s; font-size:min(4.3cqw, 2.0cqh); }
+#stage.scrolled::after { opacity:1; }
+.board-more .h { display:none; }
+.slide.expanded .board .pin { display:none; }
+.slide:not(.expanded) .board-more { visibility:hidden; }
+.slide:not(.board-open) .board-more { display:none; }
+.boards2 { display:grid; grid-template-columns:1fr 1fr; gap:.8em; }
+.boards2 .board .h { white-space:nowrap; overflow:hidden; }   /* always one line: place 1 is at the same height in both lists */
+.boards2 .board { grid-template-columns:1.35em minmax(0,1fr) auto !important; column-gap:.4em; }   /* narrow double rankings: room for user names */
+.x30list { margin-top:.35em; } .x30list .srow.done .rw { animation:none; }   /* Most watched: places 11–30, behave like the top 20 of the rankings */
+.sharebar { display:flex; justify-content:center; margin-top:1em; font-size:.9em; }
+.more30 { display:flex; justify-content:flex-end; font-size:.8em; margin-top:.2em; }
+.pair2 .p2h { display:flex; justify-content:flex-end; margin:.7em 0 .35em; font-size:.8em; }   /* button above the line, not on it */
+.boards2 > .board { align-content:start; }   /* also when expanded: same row height in both lists */
+.boards2.board-more > .board { margin-top:0; border-top:0; padding-top:0; }
+.boards2.board-more .h { display:none; }
+svg text { fill:var(--muted); font-size:13px; }
+.tip { position:absolute; pointer-events:none; background:#0d0b14; border:1px solid var(--line); border-radius:6px; padding:.25em .5em;
+  font-size:.8em; white-space:nowrap; transform:translate(-50%,-110%); display:none; }
+.center { text-align:center; align-items:center; }
+.btn { display:inline-block; background:var(--fg); color:#0d0b14; border:0; border-radius:999px; padding:.7em 1.4em; font:inherit;
+  font-weight:800; text-decoration:none; cursor:pointer; }
+.close { pointer-events:auto; display:flex; align-items:center; justify-content:center; width:2.2em; height:2.2em; margin-right:-.5em;
+  color:var(--fg); opacity:.85; border-radius:50%; }
+.close:hover { opacity:1; background:rgba(255,255,255,.1); }
+.close:focus-visible { opacity:1; background:rgba(255,255,255,.1); }
+.close svg { width:1.3em; height:1.3em; }
+#stage { user-select:none; -webkit-user-select:none; }
+.vs { display:grid; grid-template-columns:1fr auto auto auto; gap:.5em .7em; align-items:baseline; }
+.vs .y { color:var(--muted); font-size:.8em; text-align:right; }
+.vs .old { color:var(--muted); text-align:right; } .vs .new { font-weight:800; text-align:right; }
+.up { color:#7ee2a8; } .down { color:#ff9a9a; } .eq i.up { color:#7ee2a8; } .eq i.down { color:#ff9a9a; }
+.hype { font-size:1.5em; font-weight:800; color:var(--a); min-height:1.3em; }
+.hype.pop { animation:pop .35s ease-out; }
+@keyframes pop { from { opacity:0; transform:translateY(.3em) scale(.96); } to { opacity:1; transform:none; } }
+.slide.play .hero > .after-count, .slide.play .after-count { animation:fade .8s both; animation-delay:var(--ad, 0ms); }
+.back { pointer-events:auto; display:flex; align-items:center; justify-content:center; width:2.2em; height:2.2em; margin-left:-.5em;
+  color:var(--fg); opacity:.85; border:0; background:none; border-radius:50%; cursor:pointer; transition:opacity .3s; }
+.back[hidden] { visibility:hidden; display:flex; }
+.back svg { width:1.4em; height:1.4em; }
+.topr { display:flex; align-items:center; gap:.6em; }
+/* data-add="N": section belongs to step N (by tapping). data-auto="MS": appears by itself MS after its step starts.
+   Neither takes up space beforehand; everything else glides to the new position via FLIP. Content is only added, never replaced. */
+.slide[data-s="1"] [data-add="2"], .slide[data-s="1"] [data-add="3"], .slide[data-s="2"] [data-add="3"] { display:none; }
+/* Tap step already planned for (.rsv): space taken but invisible – nothing moves after the tap */
+.slide[data-s="1"] [data-add="2"].rsv, .slide[data-s="1"] [data-add="3"].rsv, .slide[data-s="2"] [data-add="3"].rsv { display:block; visibility:hidden; }
+.slide [data-add].rsv [data-auto]:not(.in) { visibility:hidden; }
+.slide [data-auto]:not(.in):not(.rsv):not(.foot):not([data-add].rsv [data-auto]) { display:none; }
+.slide [data-auto].in { animation:rise .7s cubic-bezier(.2,.7,.2,1) both !important; animation-delay:0ms !important; }
+.grow.in .gbar { transform-origin:left; animation:growX2 .9s cubic-bezier(.2,.7,.2,1) both; animation-delay:.2s; }
+.li.yes .v { color:var(--fg); font-weight:700; }
+/* Year by year: hours per year as bars, four small charts */
+.ych { display:flex; align-items:flex-end; gap:.8em; height:9em; margin:.4em 0 .6em; }
+/* incomplete year (span = share of the period, e.g. from July ≈ .47): column correspondingly narrower */
+.ycol { flex:var(--sp, 1); max-width:calc(5em * var(--sp, 1)); height:100%; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; }
+.ycol .ybox { flex:1 1 0; min-height:0; width:100%; display:flex; flex-direction:column; justify-content:flex-end; align-items:inherit; }   /* room for number + bar; the label below takes its own */
+.ycol .yb { display:block; flex:none; width:100%; height:calc((100% - 1.9em) * var(--h)); min-height:2px; border-radius:.35em .35em .1em .1em; background:rgba(246,243,251,.3); transform-origin:bottom; }
+.ycol.now .yb { background:var(--a); }
+.ycol.in .yb { animation:growY .7s cubic-bezier(.25,.6,.3,1) both; }
+.ycol .yv { font-size:.9em; font-weight:700; margin-bottom:.3em; white-space:nowrap; } .ycol:not(.now) .yv { color:var(--muted); font-weight:400; }
+.ycol .yl { font-size:.88em; color:var(--muted); margin-top:.35em; text-align:center; line-height:1.2; } .ycol.now .yl { color:var(--fg); font-weight:700; }
+.ycol:first-child { align-items:flex-start; } .ycol:first-child .yl { text-align:left; }   /* narrow first column: label must not cross the left edge */
+.ycol .yl small { display:block; font-size:.9em; font-weight:400; color:var(--muted); white-space:nowrap; }
+.ych.many { gap:.4em; } .ych.many .yv { font-size:.7em; } .ych.many .yl { font-size:.7em; }   /* from 5 years */
+.ymini { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:.9em 1.2em; margin-top:1.1em; }
+.ymh { display:flex; align-items:baseline; gap:.45em; margin-bottom:.25em; white-space:nowrap; } .yml { font-size:.88em; font-weight:700; }
+.ymd { font-size:.85em; font-weight:700; } .yrec { font-size:.74em; font-weight:800; text-transform:uppercase; letter-spacing:.06em; padding:.15em .45em; border-radius:999px; background:var(--a); color:#0d0b14; }
+.brow { display:grid; grid-template-columns:2.9em 1fr auto; align-items:center; gap:.4em; font-size:.86em; line-height:1.45; color:var(--muted); }
+.brow.now { color:var(--fg); font-weight:700; } .brow .ybv { font-variant-numeric:tabular-nums; min-width:2.2em; text-align:right; }
+.btr { position:relative; height:.6em; } .hb { position:absolute; left:0; top:0; bottom:0; width:var(--w); border-radius:999px; transform:scaleX(var(--p, 0)); transform-origin:left; }
+@keyframes growY { from { transform:scaleY(0); } }
+.vsl { display:flex; flex-direction:column; gap:.7em; margin-top:.6em; }
+.vsr { display:grid; grid-template-columns:5.5em 1fr 1fr 1.2em; gap:.6em; align-items:baseline; }
+.vsr .l { color:var(--muted); font-size:.85em; }
+.vsh span { font-size:.75em; color:var(--muted); letter-spacing:.06em; } .vsr .o { color:var(--muted); } .vsr .nw { font-weight:800; }
+.slide .foot[data-auto]:not(.in), .slide [data-auto].rsv:not(.in) { visibility:hidden; }
+/* data-reserve="MS": latecomer with its own design. From MS its space is planned (everything already glides to the
+   final position then); with data-auto it only fades in, without shifting anything. */
+.slide [data-reserve].in { animation:popin .7s cubic-bezier(.2,.7,.2,1) both !important; animation-delay:0ms !important; }
+@keyframes popin { from { opacity:0; transform:scale(.96); } to { opacity:1; transform:none; } }
+.cmp { margin-top:.7em; padding:.5em .75em; border-radius:10px; background:rgba(246,243,251,.07);
+  display:flex; flex-direction:column; gap:.15em; transform-origin:center top; font-size:.95em; }
+.slide .foot[data-auto].in { animation:fade .9s ease both !important; animation-delay:0ms !important; }
+@keyframes slideup { from { opacity:0; transform:translateY(40%); } to { opacity:1; transform:none; } }
+.eqs { display:flex; flex-direction:column; gap:.55em; margin-top:.4em; }
+.eq { display:flex; align-items:baseline; gap:.6em; font-size:1.15em; }
+.eq i { font-style:normal; color:var(--a); font-weight:800; width:1em; flex:none; }
+.eq b { font-weight:800; }
+.eq span { display:block; font-size:.9em; color:var(--muted); }
+/* Build-up animations: replayed on every slide change (.play) */
+@keyframes rise { from { opacity:0; transform:translateY(.8em); } to { opacity:1; transform:none; } }
+@keyframes fade { from { opacity:0; } to { opacity:1; } }
+@keyframes growY { from { transform:scaleY(0); } to { transform:scaleY(1); } }
+@keyframes growX { from { transform:scaleX(0); } to { transform:scaleX(1); } }
+@keyframes draw { from { stroke-dashoffset:1; } to { stroke-dashoffset:0; } }
+.slide.play .hero > *, .slide.play .list > *, .slide.play .grid2 > * { animation:rise .55s cubic-bezier(.2,.7,.2,1) both; animation-delay:var(--d,0ms); }
+.slide.play .board, .slide.play .boards2 { animation:fade .6s both; animation-delay:var(--d,0ms); }
+.slide.play .bar { transform-box:fill-box; transform-origin:bottom; animation:growY 1.2s cubic-bezier(.25,.8,.25,1) both; animation-delay:calc(var(--d) + 500ms); }
+/* Lines draw themselves only when their sentence appears (animation starts when it becomes visible) */
+.ln path { stroke-dasharray:1 1; stroke-dashoffset:1; }
+.slide:has(.medline.in) .ln-m path, .slide.has-med .ln-m path,
+.slide:has(.y25line.in) .ln-y path, .slide.has-y25 .ln-y path { stroke-dashoffset:0; animation:draw 2.6s ease-in-out both; animation-delay:var(--d); }
+@media (prefers-reduced-motion: reduce) { .slide.play * { animation:none !important; } }
+/* Desktop (window wider than the card): font size follows the height (2.0cqh) and gets smaller than before –
+   small text and rankings get their old size back there (phone unchanged). */
+@media (min-aspect-ratio: 9/16) { .board { font-size:.88em; } }
+/* Development: gallery of all slide variants (?dev=gallery) */
+#gal { padding:1.5em; color:var(--fg); font-family:system-ui,sans-serif; } #gal h1 { font-size:1.4em; } #gal .gsec h2 { font-size:1.1em; margin:2em 0 .6em; } #gal .gsec h2 small { color:var(--muted); font-weight:400; }
+/* one slide per page; cards: at most 4 side by side, never taller than the screen, at least 300 px */
+#gal { --cw:clamp(300px, calc((100vw - 3em - 3.6em) / 4), calc((100vh - 8em) * 9 / 16)); }
+#gal .gnav { position:sticky; top:0; z-index:5; display:flex; align-items:center; gap:.8em; padding:.6em 0; background:#000; }
+#gal .gnav button { font:inherit; font-size:1.3em; line-height:1; padding:.2em .6em; border-radius:8px; border:1px solid #444; background:#111; color:var(--fg); cursor:pointer; }
+#gal .gnav button:disabled { opacity:.3; cursor:default; } #gal .gnav select { font:inherit; background:#111; color:var(--fg); border:1px solid #444; border-radius:8px; padding:.3em; max-width:50vw; }
+#gal .gnav h2 { margin:0; font-size:1.1em; } #gal .gnav h2 small { color:var(--muted); font-weight:400; } #gal .gnav .gpos { color:var(--muted); font-size:.9em; }
+#gal .grow2 { display:flex; flex-wrap:wrap; gap:1.2em; margin-top:.6em; } #gal .gcard { width:var(--cw); } #gal .gwho { font-size:13px; color:var(--muted); margin-top:.4em; }
+#gal .gstage { position:relative; width:var(--cw); aspect-ratio:9/16; border-radius:14px; overflow:hidden; container-type:size;
+  background:linear-gradient(160deg,var(--a) -40%,#0d0b14 45%,#0d0b14 70%,var(--b) 170%); }
+#gal .gstage > * { font-size:min(4.3cqw, 2.0cqh); } #gal .gstage * { transition:none !important; animation:none !important; }
+html:has(#gal), body:has(#gal) { overflow:auto; height:auto; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="prog" id="prog"><b></b></div><div class="more" id="more"><button type="button" class="pill">Weiter ›</button></div>
+  <div class="top"><button class="back" id="back" aria-label="Zurück" title="Zurück" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><div class="topr"><span id="pick"></span><a class="close" id="close" href="/web/#/home" aria-label="Wrapped schließen" title="Schließen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></a></div></div>
+  <div id="slides"></div>
+</div>
+<script src="vendor/js-yaml.min.js"></script>
+<script src="slides.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const BASE = (location.pathname.match(/^(.*)\/wrapped\//) || ['', ''])[1];   // base URL of Jellyfin (Dashboard → Networking), e.g. /jellyfin; usually empty
+const nf = (n, dec = 0) => Number(n).toLocaleString('de-DE', dec ? { minimumFractionDigits: dec, maximumFractionDigits: dec } : undefined);
+const MON = ['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
+const MONL = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+const dDate = iso => { const [, m, d] = String(iso).slice(0, 10).split('-').map(Number); return `${d}. ${MONL[m - 1]}`; };   // date as given by the server (Berlin), do not convert to the browser time zone
+const img = id => id ? `${BASE}/Items/${id}/Images/Primary?fillHeight=360&quality=85` : '';
+const bg = id => id ? `style="background-image:url('${img(id)}')"` : '';
+const THEMES = [['#a35cff','#ff5c8a'],['#ff7a1a','#ff2d55'],['#1ed760','#1a7bff'],['#ff4fd8','#6a5cff'],['#ffd23f','#ff6b35'],
+                ['#2de2e6','#7b2dff'],['#ff3c6e','#ffb13c'],['#57ff9a','#00b3ff']];
+
+function rankLine(o) {
+  if (!o) return '';
+  const pct = o.beats_pct > 0 ? `mehr als ${o.beats_pct}&nbsp;% aller ${N}-User` : '';
+  if (o.rank) return `<span class="rank">Platz ${o.rank}</span>${pct ? `<div class="note">Damit liegst du vor ${pct}.</div>` : ''}`;
+  return pct ? `<div class="note">Du liegst vor ${pct}.</div>` : '';
+}
+function board(o, title, unit = '', more = true) {
+  if (!o?.board) return '';
+  const row = (r, cls = '') => `<div class="x ${r.you ? 'me' : ''} ${cls}"><span>${r.place ?? '–'}</span><span>${esc(r.name)}</span><span class="r">${nf(r.value)}${unit}</span></div>`;
+  const top = o.board.slice(0, 5), rest = o.board.slice(5).filter(r => r.place && r.place <= 20);
+  const me = o.board.find(r => r.you), meInTop = top.includes(me), meOutside20 = me && !meInTop && !rest.includes(me);
+  // own row in the image only while the list is closed (.pin); when expanded you only stand at your real place
+  const btn = more && rest.length ? '<button class="top20" type="button">Top 20 anzeigen ↓</button>' : '';
+  const head = `<div class="board"><div class="h"><span>${esc(title)}</span>${btn}</div>${top.map(r => row(r)).join('')}${me && !meInTop ? row(me, more && rest.length ? 'pin' : '') : ''}</div>`;
+  // places 6–20 follow directly (moved to the end of the slide when rendering, without their own headline)
+  return head + (more && rest.length ? `<div class="board board-more">${rest.map(r => row(r)).join('')}${meOutside20 ? row(me) : ''}</div>` : '');
+}
+function boardInline(o, title, unit = '') { return board(o, title, unit, false).replace('class="board"', 'class="board" style="margin-top:0"'); }
+// Two rankings side by side (binge, gift): top 5 + own row per list, ONE shared „Top 20 anzeigen ↓“ button;
+// when expanded both lists continue side by side to place 20 (board-more is appended to the end of the slide as usual).
+function boardsPair(list) {
+  const BTN = '<button class="top20" type="button">Top 20 anzeigen ↓</button>';
+  const parts = list.map(x => x ? board(x[0], x[1], x[2] || '', true) : '').map(s => {
+    const i = s.indexOf('<div class="board board-more">');
+    return { head: (i < 0 ? s : s.slice(0, i)).replace(BTN, '').replace('class="board"', 'class="board" style="margin-top:0"'), more: i < 0 ? '' : s.slice(i).replace('class="board board-more"', 'class="board"') };
+  });
+  const hasMore = parts.some(p => p.more);
+  return `<div class="foot pair2"@A>${hasMore ? `<div class="p2h">${BTN}</div>` : ''}<div class="boards2">${parts.map(p => p.head || '<div></div>').join('')}</div>`
+    + (hasMore ? `<div class="boards2 board-more">${parts.map(p => p.more || '<div></div>').join('')}</div>` : '') + '</div>';
+}
+// Count-up (central): duration grows with the value, but ever less (max. 6 s);
+// after counting 0.9 s of calm – only then headline (data-kick) and everything else (COUNT_END).
+const countDur = (n, scale = 60) => Math.round(6000 - 3200 * Math.exp(-n / scale));   // Watchtime (hours, scale 300)
+// Counts (series, movies, days, episodes …): shorter – 1 ≈ 1.5 s, 10 ≈ 2.2 s, 65 ≈ 3.3 s, never over 3.4 s
+const countDurN = n => Math.round(1400 + 2000 * (1 - Math.exp(-n / 20)));
+const COUNT_END = dur => 300 + dur + 900;
+const cnt = (n, o = {}) => `<span class="cnt" data-n="${n}"${o.dur ? ` data-dur="${o.dur}"` : ''}${o.dec ? ` data-dec="${o.dec}"` : ''}${o.soft ? ' data-soft="1"' : ''}${o.bar ? ` data-bar="${o.bar}"` : ''}${o.hype ? ` data-hype='${JSON.stringify(o.hype).replace(/'/g, '&#39;')}'` : ''}>${nf(n, o.dec)}</span>`;
+const GENRE_QUIPS = { 'Komödie': 'Lachen ist gesund.', 'Drama': 'Taschentücher griffbereit?', 'Krimi': 'Der Gärtner war\'s.',
+  'Thriller': 'Puls: erhöht.', 'Horror': 'Licht bleibt an.', 'Science Fiction': 'Die Zukunft kann kommen.', 'Action': 'Es darf ruhig krachen.',
+  'Abenteuer': 'Fernweh inklusive.', 'Fantasy': 'Drachen gehen immer.', 'Familie': 'Für die ganze Bande.', 'Liebesfilm': 'Herz über Kopf.',
+  'Dokumentarfilm': 'Wieder was gelernt.', 'Mystery': 'Rätsel? Her damit.', 'Reality': 'Drama, aber echt.', 'Historie': 'Geschichte zum Anfassen.',
+  'Kriegsfilm': 'Nichts für schwache Nerven.', 'Musik': 'Mit Ohrwurm.', 'Western': 'Yeehaw.', 'Sport': 'Immer am Ball.' };
+// Previous year on „Deine Genres“ / „Deine Serien“: deliberately without quips, dry (quips were „cringe“; the „year: number“ form was hard to read → „Letztes Jahr …“)
+const prevGenre = (p, g) => p === g ? 'Dreimal darfst du raten.' : `Da war's noch ${esc(p)}.`;
+// Comparison made tangible: from twice as much as a multiple (2.5× · 17×), otherwise percent
+const times = r => `${r >= 10 ? Math.round(r) : r.toFixed(1).replace('.', ',')}×&nbsp;so viel`;
+// Comparison with the typical user: from 2× „N× so viel“, from +10 % „X % mehr“, ±10 % „Genauso viel“, otherwise „X % weniger“
+function vsTyp(mine, med, unit, full = false) {
+  const r = mine / med, up = r >= 1.1, dn = r < .9;
+  const t = r >= 2 ? times(r) : up ? `${Math.round((r - 1) * 100)}&nbsp;% mehr` : dn ? `${Math.round((1 - r) * 100)}&nbsp;% weniger` : 'Genauso viel';
+  return `<i class="${up ? 'up' : dn ? 'down' : ''}">${up ? '▲' : dn ? '▼' : '='}</i><div><b>${t}</b> ${r >= 2 || !(up || dn) ? 'wie' : 'als'} der typische ${full ? `${N}&#8209;User` : 'User'}<span>der kommt auf ${nf(med)} ${unit}</span></div>`;
+}
+const slide = (hero, foot = '') => `<div class="hero">${hero}</div>${foot}`;
+
+const CATS = [['Serien', '#7c9cff'], ['Anime', '#ff6fb5'], ['Filme', '#ffd23f']];
+function smooth(pts) {   // smooth curve through all points (monotone, no overshoot)
+  if (pts.length < 2) return '';
+  const n = pts.length, d = [], m = [];
+  for (let i = 0; i < n - 1; i++) d.push((pts[i + 1][1] - pts[i][1]) / (pts[i + 1][0] - pts[i][0]));
+  m.push(d[0]); for (let i = 1; i < n - 1; i++) m.push(d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) / 2); m.push(d[n - 2]);
+  let s = `M${pts[0][0]},${pts[0][1]}`;
+  for (let i = 0; i < n - 1; i++) { const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], dx = (x1 - x0) / 3;
+    s += ` C${x0 + dx},${y0 + m[i] * dx} ${x1 - dx},${y1 - m[i + 1] * dx} ${x1},${y1}`; }
+  return s;
+}
+function timeline(t) {
+  const W = 320, H = 200, P = {l:2, r:2, t:20, b:16};
+  const a = t[Y], b = t[Y - 1], m = t.server_median;
+  const max = Math.max(...a, ...(b || [0]), ...(m || [0])) || 1;
+  const step = (W - P.l - P.r) / 12, bw = step - 6;
+  const y = v => P.t + (H - P.t - P.b) * (1 - v / max);
+  const peak = a.indexOf(Math.max(...a));
+  const cx = i => P.l + i * step + step / 2;
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Stunden pro Monat" style="overflow:visible">`, nums = '';
+  a.forEach((v, i) => { const x = P.l + i * step + 3, hh = Math.max(2, y(0) - y(v)), r = Math.min(6, bw / 2);
+    s += `<g class="bar${i === peak ? ' peak' : ''}" style="--d:${i * 140}ms"><path d="M${x},${y(0)} v${-(hh - r)} a${r},${r} 0 0 1 ${r},${-r} h${bw - 2 * r} a${r},${r} 0 0 1 ${r},${r} v${hh - r} z"/></g>`;
+    s += `<text x="${cx(i)}" y="${H - 2}" text-anchor="middle">${MON[i][0]}</text>`;
+    if (i !== peak && v >= .5) nums += `<text class="bv" style="--d:${i * 140}ms" x="${cx(i)}" y="${y(v) - 5}" text-anchor="middle">${nf(Math.round(v))}</text>`; });
+  nums += `<text class="pk" x="${cx(peak)}" y="${y(a[peak]) - 7}" text-anchor="middle">${nf(Math.round(a[peak]))} h</text>`;
+  const line = (arr, color, cls) => `<g class="ln ${cls}" style="--d:200ms"><path pathLength="1" d="${smooth(arr.map((v, i) => [cx(i), y(v)]))}" fill="none" stroke="rgba(13,11,20,.85)" stroke-width="7" stroke-linecap="round"/>`
+    + `<path pathLength="1" d="${smooth(arr.map((v, i) => [cx(i), y(v)]))}" fill="none" stroke="${color}" stroke-width="3.2" stroke-linecap="round"/></g>`;
+  if (m) s += line(m, '#2de2e6', 'ln-m');
+  if (b) s += line(b, '#ffd23f', 'ln-y');
+  s += nums;   // numbers above the lines, with a dark outline
+  a.forEach((v, i) => s += `<rect class="hit" data-i="${i}" x="${P.l + i * step}" y="${P.t}" width="${step}" height="${H - P.t - P.b}" fill="transparent"/>`);
+  s += '</svg>';
+  return `<div class="chart" style="position:relative">${s}<div class="tip"></div></div>`;
+}
+function catPeak(t, k) { const a = t.by_cat?.[k]; if (!a) return null; const i = a.indexOf(Math.max(...a)); return a[i] > 0 ? MONL[i] : null; }
+function bindChart(root, t) {
+  const tip = root.querySelector('.tip'); if (!tip) return;
+  root.querySelectorAll('.hit').forEach(r => r.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') show(e); }));
+  root.querySelector('.chart').addEventListener('pointerleave', () => tip.style.display = 'none');
+  function show(e) {
+    const i = +e.target.dataset.i, box = root.querySelector('.chart').getBoundingClientRect(), rb = e.target.getBoundingClientRect();
+    tip.innerHTML = `<b>${MONL[i]}</b>: ${nf(Math.round(t[Y][i]))} h${t[Y - 1] ? ` · ${Y - 1}: ${nf(Math.round(t[Y - 1][i]))} h` : ''}${t.server_median ? ` · Median: ${nf(Math.round(t.server_median[i]))} h` : ''}`;
+    tip.style.left = (rb.left - box.left + rb.width / 2) + 'px'; tip.style.top = '20px'; tip.style.display = 'block';
+  }
+}
+
+// ===== Unified slide format =====
+// flow({ teaser, kicker, steps, foot }) builds a slide from steps and calculates ALL timings according to the rules:
+//   kind 'main'  : first main content, there immediately. Headline after it (1.3 s).
+//   kind 'count' : big number counts up (cd = count duration). As first step: headline only after counting + 0.9 s calm.
+//                  Mid-slide: appearing, counting, then 0.9 s calm before the next one.
+//   kind 'say'   : statement, 1 s after the previous one (after a number: after 0.9 s calm).
+//   kind 'topic' : new topic (list, chart, box), 2 s pause before it.
+//   kind 'about' : statement about a chart, only once the chart is finished (+0.9 s).
+//   dur          : how long the step itself runs (list/chart), then it continues.
+//   optional     : true = expendable. If the slide's list would otherwise have fewer than LIST_KEEP rows, the step is dropped together with its time.
+//   foot         : ranking, always last (1.3 s after the last step).
+// Layout (rule 1, variant B): slide starts centred, every new element glides with the block (flip) – no reserved space at the start.
+// el: HTML with placeholder @A in the first tag (becomes data-auto) or a list of them; ['html', 'static'] = parts with their own
+//     data-auto="@T<offset>" (e.g. list rows), offsets relative to the step.
+const READ_MS = 30, READ_BASE = 300, READ_MAX = 3000;   // reading time of a text: 0.3 s + 30 ms per character, never more than 3 s; the fixed pauses below are the minimum
+const GAP = { say: 1000, topic: 2000, about: 900, count: 1000 }, REST = 900, KICK = 1300, FOOT = 1300, GRAPH_ROW = 600, MAIN_ALONE = 2000;
+// Title lists keep counting densely on ties: 1, 1, 2, 2, 3 … Data stays unchanged (v1 uses it),
+// places are reassigned here from the viewer counts across top 10 + places 11–30.
+function denseTop(t) {
+  const lv = [...new Set([...t.list, ...(t.more || [])].map(x => x.users))].sort((a, b) => b - a);
+  const re = x => ({ ...x, place: lv.indexOf(x.users) + 1 });
+  return { ...t, list: t.list.map(re), more: (t.more || []).map(re) };
+}
+function flow({ teaser = '', kicker = '', steps, foot = '' }) {
+  steps = steps.filter(Boolean);
+  let html = '', t = 0, kickAt = KICK, prev = null, shrinkAt = null;
+  let seenAt = 0, readMs = 0;   // when the previous text appeared and how long it takes to read
+  steps.forEach((s, i) => {
+    let at;
+    if (i === 0) at = 0;
+    else if (i === 1 && prev.kind === 'main') at = Math.max(MAIN_ALONE, prev.dur ? t + GAP.about : 0);   // Text/word as main content stands alone for 2 s first; chart as main content: finish building it first
+    else at = (prev.kind === 'count' ? t + REST : t + (GAP[s.kind] ?? GAP.say));
+    if (i > 0) at = Math.max(at, seenAt + readMs);   // reading time (User 13.12.): a long sentence stays alone longer than a short one
+    const dur = s.kind === 'count' ? 300 + s.cd : (s.dur || 0), opt = s.optional ? ` data-opt="${at + dur - t}"` : '';   // data-opt = time that is dropped without this step
+    if (i > 0 && shrinkAt === null && (s.kind === 'count' || s.dur)) shrinkAt = at;   // first list/chart/number
+    const els = Array.isArray(s.el) ? s.el : [s.el];
+    els.forEach(e => {
+      if (Array.isArray(e)) html += e[0].replace(/@T(\d+)/g, (_, o) => String(at + +o));
+      else html += e.replace('@A', i === 0 ? '' : ` data-auto="${at}"${dur ? ` data-hold="${dur + 900}"` : ''}${opt}`);
+    });
+    t = at + dur; prev = s;
+    seenAt = t; readMs = s.kind === 'count' || s.dur ? 0 : Math.min(READ_MAX, READ_BASE + READ_MS * els.map(e => [].concat(e)[0].replace(/<[^>]*>|&[a-z]+;/g, ' ').trim().length).reduce((a, b) => a + b, 0));
+  });
+  // Rule: text as main content stands large (.lead); when a list/chart/number comes, it shrinks smoothly to headline size
+  html = html.replace(/^<h2(?= |>)/, `<h2 class="lead"${shrinkAt !== null ? ` data-shrink="${shrinkAt}"` : ''}`);
+  const footAt = t + 1000;   // engine sets headline + ranking together 1 s after the content
+  const f = foot ? (foot.includes('@A') ? foot.replace('@A', ` data-auto="${footAt}"`) : `<div class="foot" data-auto="${footAt}">${foot}</div>`) : '';
+  return slide(`${teaser ? `<div class="teaser">${teaser}</div>` : ''}<i hidden class="paced"></i><div class="kicker" data-kick="${kickAt}">${kicker}</div>${html}`, f);
+}
+// All rankings count densely ("had one more, would be place 1"): v2 takes dplace/drank from the data,
+// place/rank (classic 1, 1, 3) stay there for v1. Older data without d-fields stays unchanged.
+function denseRanks(o) {
+  if (Array.isArray(o)) { o.forEach(denseRanks); return; }
+  if (!o || typeof o !== 'object') return;
+  if ('drank' in o) o.rank = o.drank;
+  if ('dplace' in o) o.place = o.dplace;
+  Object.values(o).forEach(denseRanks);
+}
+// ----- Building blocks shared by the YAML slides (slides.js) and the slides below -----
+const bigCount = (n, unit, dur, dec = 0) => `<div class="big"@A>${cnt(n, { dur, dec, soft: 1 })}<small>${unit}</small></div>`;
+const listHead = (txt) => `<div class="kicker"@A style="margin-top:.9em">${txt}</div>`;
+// place(x, i): displayed place (default i + 1); data-rank = place − 1, place 1 (also shared) = rank 0 → comes last, highlighted
+const rowsHtml = (items, v, { place = (x, i) => i + 1, cls = (x, i) => i < 3 ? ' top3' : '' } = {}) => items.map((x, i) => `<div class="li srow${cls(x, i)}" data-rank="${place(x, i) - 1}"><span class="n">${place(x, i)}</span><span class="rw"><span class="reel"><span class="p" ${bg(x.poster)}></span><span class="t">${esc(x.title)}</span></span></span><span class="v">${v(x)}</span></div>`).join('');
+const addl = (b, t = '') => `<div class="addl"@A><i style="background:var(--a)"></i><div><b>${b}</b>${t}</div></div>`;
+const eq = (i, html) => `<div class="eq"@A><i>${i}</i><div>${html}</div></div>`;
+function buildSlides(d) {
+  denseRanks(d.tiles);
+  const T = d.tiles, S = [];
+  // Order by topic block: each slide gets its section (sec) when built, at the end sorted by ORDER.
+  // Your time → What you watch (own part, directly followed by "most watched" on the same topic) → How you watch → You and the server → Summary
+  // Year by year (vs) directly before the summary: shows days/episodes/movies/series, would spoil the slides on them if earlier
+  const ORDER = DECK.order;   // web/slides/deck.yaml
+  let sec = ''; const secOf = [];
+  S.push = (...a) => { a.forEach(x => { Array.prototype.push.call(S, x); secOf.push(sec); }); return S.length; };
+  const A = ms => ` data-auto="${ms}"`;
+  const li = (n, x, v, extra = '', ms = 0) => `<div class="li ${extra}"${ms ? A(ms) : ''}><span class="n">${n}</span>${x.poster !== undefined ? `<span class="p" ${bg(x.poster)}></span>` : ''}<span class="t">${esc(x.title)}</span><span class="v">${v}</span></div>`;
+  const first = d.user;
+  sec = 'intro';
+  // 1 Intro
+  S.push(flow({ kicker: `${N} Wrapped`, steps: [
+    { kind: 'main', el: `<div class="big"@A>${Y}</div>` },
+    { kind: 'say', el: `<h2@A>Hey ${esc(first)}, das war dein Jahr auf ${N}.</h2>` },
+    { kind: 'say', el: `<div class="note"@A>${matchMedia('(hover: hover) and (pointer: fine)').matches
+      ? 'Klicke, um weiterzugehen, oder nutze die Pfeiltasten.'   // not technical, do not mention Esc/‹
+      : 'Tippe, um weiterzugehen. Wische nach rechts, um zurückzugehen.'}</div>` },
+  ] }));
+  sec = 'watchtime';
+  // 2 Watchtime: (1) number counts up, comment escalates, top %; (2) block glides up, comparisons are added; (3) ranking slides in
+  const w = T.watchtime;
+  // Count duration grows with the hours, but ever less (20 h ≈ 3 s, 486 h ≈ 5.4 s, max. 6 s); the rest is timed from it
+  const cd = countDur(w.hours, 300), ce = 300 + cd;
+  const hype = [[0, '…'], [1, 'Ein Anfang.'], [10, 'Na also.'], [50, 'Nicht schlecht.'], [100, 'Respekt.'], [200, 'Moment mal …'], [400, 'Wow.'], [800, 'Okay, wow.'], [1200, 'Alles gut bei dir?']];
+  const conv = w.convert.what === 'lotr' ? `<b>${nf(w.convert.times)}×</b> Herr der Ringe<span>die komplette Extended-Trilogie</span>` : `<b>${nf(w.convert.times)}×</b> Titanic`;
+  S.push(slide(`<div class="teaser"><div>Wie viel Zeit ging eigentlich für ${N} drauf?<small>Vielleicht willst du's gar nicht so genau wissen.</small></div></div><i hidden class="paced"></i><div class="kicker" data-kick="${ce + 900}">Deine Watchtime ${Y}</div>
+    <div class="hype">&nbsp;</div>
+    <div class="big">${cnt(w.hours, { dur: cd, hype, soft: 1 })}</div>
+    <div class="sub" style="margin-top:-.3em">Stunden auf ${N}</div>
+    <div class="note after-count">${w.top_pct <= 50 ? `Damit gehörst du zu den <b style="color:var(--fg)">Top ${w.top_pct}&nbsp;%</b>.` : w.beats_pct >= 20 ? `Damit liegst du vor ${w.beats_pct}&nbsp;% aller User.` : 'Du schaust gezielt statt dauernd.'}</div>
+    <div class="eqs">
+      ${w.days >= 1 ? `<div class="eq" data-auto="${ce + 3300}"><i>=</i><div><b>${nf(w.days)} ${w.days === 1 ? 'Tag' : 'Tage'}</b> am Stück</div></div>` : ''}
+      <div class="eq" data-auto="${ce + 4280}"><i>=</i><div>${conv}</div></div>
+      ${w.rank ? `<div class="eq" data-auto="${ce + 5260}"><i>#</i><div><b>Platz&nbsp;${w.rank}</b> auf ${N}</div></div>` : ''}
+      ${w.server_median ? `<div class="eq" data-auto="${ce + 6240}">${vsTyp(w.hours, w.server_median, 'h', true)}</div>` : ''}
+      ${w.device ? (() => { const D = { PC: ['💻', 'am PC'], TV: ['📺', 'am Fernseher'], Mobil: ['📱', 'auf dem Handy oder Tablet'] }, dv = w.device;   // Main device: second device from 20 %, quip for mobile from 65 %
+        return `<div class="eq" data-auto="${ce + 7220}"><i>${D[dv.main][0]}</i><div><b>${dv.pct}&nbsp;%</b> ${D[dv.main][1]}${dv.main === 'Mobil' && dv.pct >= 65 ? '<span>Wer braucht schon einen Fernseher?</span>' : dv.second?.pct >= 20 ? `<span>und ${dv.second.pct}&nbsp;% ${D[dv.second.dev][1]}</span>` : ''}</div></div>`; })() : ''}
+    </div>`,
+    `<div class="foot" data-auto="${ce + 9100}">${board(w, 'Watchtime · Stunden', ' h')}</div>`));
+  sec = 'mix';
+  // 3b Mix: categories one after another – first the typical user (light area + marker), then your bar in the same bar;
+  //    at the end the big number on top. Positions are fixed from the start.
+  const bc = T.watchtime.by_cat, catTot = Object.values(bc).reduce((s, v) => s + v.hours, 0);
+  const catList = CATS.filter(([k]) => bc[k]).map(([k, c]) => ({ k, c, h: bc[k].hours, med: bc[k].median ?? 0, pct: Math.round(100 * bc[k].hours / catTot) }));
+  if (catList.length > 1) {
+    const top = catList.reduce((a, b) => b.h > a.h ? b : a), mxh = Math.max(top.h, ...catList.map(c => c.med));
+    // Per category: name + grey bar (1 s) → typical user's number → 1 s → your bar grows with the number
+    // (even pace: duration grows with the length) → 0.9 s calm → next category.
+    const MED = 1000, OWN = 1600, DU = 300, dOwn = c => Math.round(600 + 1400 * c.h / mxh);   // tighter timing (0.7–3.3 s)   // grey bar done at 1.2 s → number + legend → your bar → „du“ only once it is in place
+    let t = 500; catList.forEach(c => { c.t0 = t; t += OWN + dOwn(c) + DU + 600; });   // calm 0.6 s
+    const resT = t;
+    S.push(slide(`<i hidden class="paced"></i><div class="kicker" data-kick="${resT}">Deine Mischung ${Y}</div>
+      <div class="catres"${A(resT)} data-reserve="0"><div class="big" style="font-size:3.6em">${top.pct}<span class="pc">%</span><small>${top.k}</small></div>
+        <div class="note">${top.k === 'Serien' && top.pct >= 75 ? 'Filme sind bei dir eher Beilage.' : top.k === 'Filme' ? 'Serien? Zu viel Verpflichtung.' : top.k === 'Anime' ? 'Anime-Fan durch und durch.' : 'Von allem ein bisschen.'}</div></div>
+      <div class="cats" style="margin-top:.8em">${catList.map((c, i) => `<div class="catrow"${A(c.t0)} data-reserve="0"><div class="cn">${c.k}</div>
+        <div class="pair me" style="--w:${Math.max(1.5, 78 * c.h / mxh)}%"><div class="pb cbar" style="background:${c.c}"></div><div class="pl"><span class="pv"${A(c.t0 + OWN)} data-reserve="0">${cnt(c.h, { dur: dOwn(c), bar: '.pair' })} h</span></div></div>
+        <div class="pair tq" style="--w:${Math.max(1.5, 78 * c.med / mxh)}%"><div class="pb mbar"></div><div class="pl"><span class="pv"${A(c.t0 + MED)} data-reserve="0">${nf(c.med)} h</span></div></div>
+        ${i === 0 ? `<div class="mleg"><span${A(c.t0 + MED)} data-reserve="0"><i class="tq"></i>typischer User</span><span${A(c.t0 + OWN + dOwn(c) + DU)} data-reserve="0"><i class="du" style="background:${c.c}"></i>du</span></div>` : ''}</div>`).join('')}</div>`));
+  }
+  // ===== From here: slides in the unified format (flow) – flow() calculates timings according to the rules =====
+  const fs = T.fav_series?.slice(0, 10);   // also for the summary
+  sec = 'genres';
+  // 6 Genres: big genre → headline → share + quip → places 2–5 as bars
+  if (T.genres?.length && w.hours >= 10) {   // genres meaningful only from 10 h
+    const g = T.genres, mx = g[0].pct, quip = GENRE_QUIPS[g[0].genre] || 'Guter Geschmack.', rest = g.slice(1);
+    S.push(flow({ teaser: 'Dein Geschmack<br>in einem Wort?', kicker: 'Deine Genres', steps: [
+      { kind: 'main', el: `<div class="big"@A style="font-size:3.4em">${esc(g[0].genre)}.</div>` },
+      { kind: 'say', el: `<div class="note"@A>${g[0].pct}&nbsp;% deiner Watchtime. ${quip}</div>` },
+      rest.length && { kind: 'topic', dur: rest.length * GRAPH_ROW + 900, el: [listHead('Danach'),
+        [`<div class="list" style="gap:.6em">${rest.map((x, i) => `<div class="grow" data-auto="@T${i * GRAPH_ROW}"><div style="display:flex;justify-content:space-between;font-size:.95em"><span>${esc(x.genre)}</span><span class="note">${x.pct}&nbsp;%</span></div>
+          <div class="gbar" style="width:${Math.max(4, 100 * x.pct / mx)}%"></div></div>`).join('')}</div>`, 'static']] },
+      T.prev?.genre && { kind: 'topic', el: addl(`Und ${T.prev.year}?`, prevGenre(T.prev.genre, g[0].genre)) },
+    ] }));
+  }
+  sec = 'days';
+  // 7 Your days: main number always the active days, then comparison; the streak is present as its own item from 3 days
+  const st = T.streak, bd = T.busiest_day, ac = T.active, stD = countDurN(ac.days), p = ac.days / ac.year_days;
+  const stTo = st.from && new Date(Date.parse(st.from) + (st.days - 1) * 864e5).toISOString().slice(0, 10);
+  // Quips: not optimal, but okay – better ones welcome
+  const dayQuip = p >= .9 ? `Ein Tag ohne ${N}? Kommt selten vor.` : p >= .5 ? 'Mehr als jeder zweite Tag.' : p >= 1 / 7 ? 'Im Schnitt mehr als einmal pro Woche.' : 'Lieber gezielt als dauernd.';
+  S.push(flow({ kicker: `Deine Tage auf ${N}`, steps: [
+    { kind: 'count', cd: stD, el: bigCount(ac.days, ac.days === 1 ? 'Tag geschaut' : 'Tage geschaut', stD) },
+    { kind: 'say', el: `<div class="sub"@A>${dayQuip}</div>` },
+    ac.server_median && { kind: 'say', el: `<div class="eq"@A>${vsTyp(ac.days, ac.server_median, 'Tage')}</div>` },
+    st.days >= 3 && { kind: 'topic', el: addl(`Deine längste Streak: ${st.days} Tage am Stück`,
+      `${dDate(st.from)} bis ${dDate(stTo)}. ${st.days >= 14 ? 'Der Fernseher wurde nicht kalt.' : 'Ein guter Lauf.'}${st.drank ? ` Platz&nbsp;${st.drank} bei den längsten Streaks.` : ''}`) },
+    { kind: 'topic', el: addl(`Dein verrücktester Tag: ${dDate(bd.date)}`, `${nf(bd.hours)} Stunden, vor allem ${bd.titles.map(esc).join(', ')}.`) },
+  ], foot: boardsPair([[ac, 'Aktive Tage'], [st, 'Längste Streak']]) }));
+  // 9-11 Server top: question → countdown place 10…2 → short pause → place 1 highlighted → conclusion (you vs. typical user)
+  // → headline + „Top 30 anzeigen ↓“ last. Tie for place 1: all together (2 with names, from 3 as a count).
+  const TOPQ = { Serien: [`Was lief auf ${N}<br>am meisten?`, 'Die Serie des Jahres', 'Serien'],
+                 Filme: [`Die ${N}-Kino&#8209;Charts`, 'Der Film des Jahres', 'Filme'],
+                 Anime: ['Und bei Anime?', 'Der Anime des Jahres', 'Anime'] };
+  for (const k of ['Serien', 'Filme', 'Anime']) {
+    sec = { Serien: 'top_series', Filme: 'top_movies', Anime: 'top_anime' }[k];
+    const t0 = T.server_top[k]; if (!t0?.list.length) continue;
+    if (!(T.watchtime.by_cat[k]?.hours >= 3)) continue;   // list only if you actually watched in the category
+    const t = denseTop(t0);
+    const [q, des, pl] = TOPQ[k], n = t.list.length, kennt = x => x === 0 ? 'keinen davon' : x === 1 ? 'einen davon' : x;
+    const g1 = t.list.filter(x => x.place === 1).length, LIST_GAP = GRAPH_ROW;
+    const quip = t.you_seen >= n * .6 ? ' Du weißt, was läuft.' : t.you_seen === 0 ? ' Du gehst deinen eigenen Weg.' : t.you_seen > t.server_median ? ' Mehr als die meisten.' : '';
+    S.push(flow({ kicker: `Meistgeschaut · ${k}`, steps: [
+      { kind: 'main', el: `<h2@A>${q}</h2>` },
+      // list stands in its place immediately with empty rows, titles fade in from bottom to top, place 1 (all shared) last
+      { kind: 'topic', dur: DROP(n, LIST_GAP, g1).settled, el: `<div class="shuf x30${n > 5 ? ' dense' : ''}"@A data-fx="drop" data-order="countdown" data-gap="${LIST_GAP}">`
+        + rowsHtml(t.list, x => `${x.you ? '✓ ' : ''}${x.users} User`, { place: x => x.place, cls: x => x.you ? ' yes' : x.place === 1 ? '' : ' dim' }) + '</div>' },
+      { kind: 'say', el: `<div class="sub"@A>Du kennst ${t.you_seen === 0 ? 'keinen' : t.you_seen === 1 ? 'einen' : t.you_seen} der Top ${n}.</div>` },
+      { kind: 'say', el: `<div class="note"@A>${t.you_seen === 0 && t.server_median === 0 ? 'Der typische User auch nicht.' : `Der typische User kennt ${kennt(t.server_median)}.${quip}`}</div>` },
+    ],
+    // „Top 30 anzeigen ↓“ comes like a ranking with the headline; places 11–30 unfold below it (board-more)
+    foot: t.more?.length ? `<div class="foot more30"@A><button class="top20" type="button">Top 30 anzeigen ↓</button></div>`
+      + `<div class="shuf dense x30list board-more" data-order="countdown">${rowsHtml(t.more, x => `${x.you ? '✓ ' : ''}${x.users} User`, { place: x => x.place, cls: x => (x.you ? ' yes' : ' dim') + ' done' })}</div>` : '' }));
+  }
+  sec = 'finish_rate';
+  // 12 Dropouts
+  if (T.abort) {
+    const a = T.abort, aD = countDurN(a.rate_pct);
+    const txt = {durchhalter: ['Du ziehst durch', a.aborted ? 'Fast alles, was du anfängst, schaust du auch zu Ende.' : 'Was du anfängst, schaust du auch zu Ende.'],
+                 mittelfeld: ['Solides Mittelfeld', 'Meistens bleibst du dran, manchmal nicht.'],
+                 zapper: ['Du zappst schnell weiter', 'Gefällt es nicht sofort, ist es weg.']}[a.type];
+    // Order by rule 1: question without answer words → number → comparison → only then the verdict
+    S.push(flow({ kicker: 'Durchhaltevermögen?', steps: [
+      { kind: 'count', cd: aD, el: `<div class="big"@A>${cnt(a.rate_pct, { dur: aD, soft: 1 })}<span class="pc">%</span><small>abgebrochen</small></div>` },
+      { kind: 'say', el: `<div class="note"@A>${nf(a.aborted)} von ${nf(a.started)} Filmen und Folgen hast du nicht zu Ende geschaut.</div>` },
+      // Comparison as „every Nth“ instead of percent of percent, and without a colour arrow
+      a.rate_pct > 0 && a.server_median_pct > 0 && (() => { const nth = p => Math.max(1, Math.round(100 / p)), me = nth(a.rate_pct), md = nth(a.server_median_pct);
+        return { kind: 'say', el: `<div class="note"@A>Also ${me > md ? 'nur ' : ''}jeder ${me}. ${me === md ? `Genau wie beim typischen User.` : `Beim typischen User ist es jeder ${md}.`}</div>` }; })(),
+      { kind: 'topic', el: `<div class="addl"@A><i style="background:var(--a)"></i><div><b style="font-size:1.25em">${txt[0]}.</b>${txt[1]}</div></div>` },
+      a.never_finished?.length && { kind: 'topic', el: addl('Angefangen und nie beendet', a.never_finished.map(x => `${esc(x.title)} (${x.pct}&nbsp;%)`).join(', ')) },
+    ], foot: board(a.zapper_rank, 'Abbruchquote', ' %') }));
+  }
+  sec = 'years';
+  // 16 Year by year: hours per year as bars (oldest left), then the change from the previous year large,
+  //    then four small charts. Top genre/most watched not here (would spoil later slides).
+  //    Years: build_stats (same cut-off date, at least YEARS_MIN_MONTHS months of data).
+  if (T.years?.length > 1) {
+    const ys = T.years, n = ys.length, cur = ys[n - 1], pv = ys[n - 2], r = cur.hours / Math.max(1, pv.hours), mx = Math.max(...ys.map(y => y.hours));
+    const BAR = 700, chD = n * BAR;   // 0.7 s per bar, one after another
+    const chg = r >= 2 ? `${times(r).replace('&nbsp;so viel', '')}<small>so viel</small>` : r >= 1.1 ? `${Math.round((r - 1) * 100)}<span class="pc">%</span><small>mehr</small>`
+      : r < .9 ? `${Math.round((1 - r) * 100)}<span class="pc">%</span><small>weniger</small>` : `<span style="font-size:.7em">Gleich&nbsp;viel</span>`;
+    // quips
+    const yq = r >= 2 ? 'Da hat jemand Zeit gefunden.' : r >= 1.1 ? 'Da geht noch was.' : r >= .9 ? 'Konstant wie ein Uhrwerk.' : r >= .5 ? 'Mehr Zeit fürs echte Leben.' : 'Das Sofa vermisst dich.';
+    // Year in which the data begins later: „ab Juli“ under the year number. From 5 years smaller label.
+    const ab = y => y.from_month ? `ab ${MONL[y.from_month - 1]}` : '';
+    const ycol = i => i === n - 1 ? 'var(--a)' : `color-mix(in srgb, var(--b) ${Math.max(35, 100 - (n - 2 - i) * 25)}%, #3a3548)`;   // Colour per year (not just grey/green)
+    const ychart = `<div class="ych${n >= 5 ? ' many' : ''}"@A>${ys.map((y, i) => `<div class="ycol${i === n - 1 ? ' now' : ''}" data-auto="@T${i * BAR}" data-reserve="0"${y.span ? ` style="--sp:${y.span}"` : ''}><span class="ybox"><span class="yv">${nf(y.hours)}&nbsp;h</span><i class="yb" style="--h:${Math.max(.02, y.hours / mx).toFixed(4)};background:${ycol(i)}"></i></span><span class="yl">${y.year}<small>${ab(y) ? (i >= n - 3 ? '* ' : '') + ab(y) : '&nbsp;'}</small></span></div>`).join('')}</div>`;
+    // Four values as a 2×2 grid (more numbers, less bleak): per value the last up to 3 years as horizontal bars,
+    // numbers count up, bars grow with them; on top change from the previous year, „Rekord“ if this year is the highest value of all years.
+    const MINI = [['days', 'Aktive Tage'], ['episodes', 'Folgen'], ['movies', 'Filme'], ['series', 'Serien']], MD = 900, MC = 800, last3 = ys.slice(-3);
+    const pct = (a, b) => { if (!b) return ''; const q = a / b; return q >= 2 ? times(q).replace('&nbsp;so viel', '') : q >= 1.005 || q <= .995 ? `${q > 1 ? '+' : '−'}${Math.round(Math.abs(q - 1) * 100)}&nbsp;%` : '±0&nbsp;%'; };
+    const mini = `<div class="ymini">${MINI.map(([k, l], j) => { const m = Math.max(1, ...last3.map(y => y[k])), d = cur[k] - pv[k], rec = cur[k] > Math.max(...ys.slice(0, -1).map(y => y[k]));
+      return `<div class="ymc" data-auto="@T${j * MD}" data-reserve="0"><div class="ymh"><span class="yml">${l}</span><span class="ymd ${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${pct(cur[k], pv[k])}</span>${rec ? '<span class="yrec">Rekord</span>' : ''}</div>
+        ${last3.map((y, i) => `<div class="brow${y === cur ? ' now' : ''}"><span class="byr">${y.year}${y.from_month ? '*' : ''}</span><span class="btr"><i class="hb" style="--w:${Math.max(2, 100 * y[k] / m)}%;background:${ycol(ys.indexOf(y))}"></i></span><span class="ybv">${cnt(y[k], { dur: MC, bar: '.hb' })}</span></div>`).join('')}</div>`; }).join('')}</div>`;
+    S.push(flow({ teaser: 'Und wie war\'s<br>früher?', kicker: 'Jahr für Jahr', steps: [
+      { kind: 'main', dur: chD, el: [[ychart.replace('@A', ''), 'static']] },
+      { kind: 'say', el: `<div class="big"@A data-reserve="0">${chg}</div>` },
+      { kind: 'say', el: `<div class="sub"@A data-reserve="0">${r >= .9 && r < 1.1 ? '' : `als ${pv.year}${pv.from_month ? ` (${ab(pv)})` : ''}. `}${yq}</div>` },
+      { kind: 'topic', dur: 3 * MD + MC, el: [[mini, 'static']] },
+    ] }));
+  } else if (T.first_year) {
+    S.push(flow({ kicker: 'Neu dabei', steps: [{ kind: 'main', el: `<h2@A>Dein erstes Jahr auf ${N}. Willkommen! 🍿</h2>` }] }));
+  }
+  // Slides defined in web/slides/<id>.yaml
+  const globals = { server: N, year: String(Y), this_year: Y, user: first };
+  for (const id of Object.keys(DECK.slides)) { sec = id; const html = renderSlideSafe(id, T, globals); if (html) S.push(html); }
+  const rank = i => { const r = ORDER.indexOf(secOf[i]); return r < 0 ? 999 : r; };
+  const idx = S.map((x, i) => i).filter(i => !DECK.off.has(secOf[i])).sort((a, b) => rank(a) - rank(b) || a - b), out = idx.map(i => S[i]);
+  out.pos = idx.map(i => rank(i) * 100 + i - secOf.indexOf(secOf[i]));   // place in ORDER, for the gallery (not every user has every slide)
+  return out;
+}
+
+let cur = 0, S = [], token = null, ctx = null;
+let N = 'Jellyfin', Y = new Date().getFullYear();   // Server name + year, loaded at start from /wrapped/api/config (out/meta.json, .env)
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function play(el) {
+  el.classList.remove('play'); void el.offsetWidth;
+  let k = 0;
+  el.querySelectorAll('.hero > *').forEach(c => {
+    c.style.setProperty('--d', (k++ * 140) + 'ms');
+    c.querySelectorAll(':scope > .list > *, :scope.list > *, :scope.grid2 > *, :scope > .grid2 > *').forEach((x, j) => x.style.setProperty('--d', ((k + j) * 140) + 'ms'));
+  });
+  el.querySelectorAll('.board, .boards2').forEach(b => b.style.setProperty('--d', (k * 140 + 200) + 'ms'));
+  el.classList.add('play');
+  el.querySelectorAll('.cnt').forEach(c => { if (!c.closest('[data-auto]')) countUp(c, el); });   // counters in later elements start when they appear
+}
+// data-bar="SEL": bar (in the same .catrow/.brow) that grows with the counter
+const barOf = c => c.dataset.bar ? c.closest('.catrow, .brow')?.querySelector(c.dataset.bar) : null;   // element on which --p (0…1) is set
+// quip above a number („Wow.“) in the final state – also when counting up is skipped by tapping
+function hypeFinal(c, el) {
+  if (!c.dataset.hype) return; const h = JSON.parse(c.dataset.hype), hel = el.querySelector('.hype'), n = +c.dataset.n;
+  let t = h[0][1]; for (const [th, txt] of h) if (n >= th) t = txt; if (hel) hel.textContent = t;
+}
+function countUp(c, el) {
+  {
+    const n = +c.dataset.n, dec = +(c.dataset.dec || 0), f10 = 10 ** dec, dur = +(c.dataset.dur || 1100), delay = c.closest('[data-auto]') ? 0 : 300;
+    const hype = c.dataset.hype ? JSON.parse(c.dataset.hype) : null, hel = hype && el.querySelector('.hype');
+    const bar = barOf(c), setBar = e => bar && bar.style.setProperty('--p', e);   // bar grows at exactly the pace of the number
+    const setHype = v => { if (!hel) return; let t = hype[0][1]; for (const [th, txt] of hype) if (v >= th) t = txt;
+      if (hel.textContent !== t) { hel.textContent = t; hel.classList.remove('pop'); void hel.offsetWidth; hel.classList.add('pop'); } };
+    el.querySelectorAll('.after-count').forEach(a => a.style.setProperty('--ad', (reduced ? 0 : dur + delay + 1800) + 'ms'));   // first pause, then headline, then this
+    if (reduced || !n) { c.textContent = nf(n, dec); setHype(n); setBar(1); return; }
+    const t0 = performance.now(); c._skip = false;
+    c.textContent = nf(0, dec); setHype(0); setBar(0);
+    const tick = now => { const p = Math.min(1, Math.max(0, (now - t0 - delay) / dur));
+      const e = c.dataset.soft ? softTail(p, n) : countCurve(p);   // tuned speed curve; counts: last numbers slow
+      const v = Math.round(n * e * f10) / f10; c.textContent = nf(v, dec); setHype(v); setBar(e);
+      if (p < 1 && el.classList.contains('on') && !c._skip) requestAnimationFrame(tick); else { c.textContent = nf(n, dec); setHype(n); setBar(1); } };
+    requestAnimationFrame(tick);
+  }
+}
+// Count curve as a SPEED PROFILE – tuned by hand (V0 .55, PK .5, VMAX 1.2, V1 .7): start slowly (V0), up to the peak (VMAX at PK)
+// get faster, then ease out gently to V1. The curve is integrated from this. Values individually adjustable.
+const makeCurve = (V0, PK, VMAX, V1) => {
+  const ss = x => x * x * (3 - 2 * x), v = p => p < PK ? V0 + (VMAX - V0) * ss(p / PK) : VMAX + (V1 - VMAX) * ss((p - PK) / (1 - PK));
+  const N = 400, cum = [0]; for (let i = 0; i < N; i++) cum.push(cum[i] + v((i + .5) / N));
+  const tot = cum[N];
+  return p => { const x = Math.min(1, Math.max(0, p)) * N, i = Math.min(N - 1, Math.floor(x)); return (cum[i] + (cum[i + 1] - cum[i]) * (x - i)) / tot; };
+};
+const countCurve = makeCurve(.55, .5, 1.2, .7);       // tuned; basis of softTail (watchtime also counts with softTail)
+const countCurveSoft = makeCurve(.55, .4, 1.3, .15);  // small counts (< 8): same start, clearly slower end
+// counts ≥ 8: up to n−4 on the tuned watchtime curve (76 % of the time), the last 4 numbers one by one with
+// growing gaps (1 : 1.7 : 2.8 : 4.6) in the remaining 32 % – „rapidly slower“, same total duration
+const TAIL_W = [1, 1.7, 2.8, 4.6], TAIL_Q = .32;   // last number jumps „just barely“
+const softTail = (p, n) => {
+  if (n < 8) return countCurveSoft(p);
+  const k = TAIL_W.length, main = (n - k) / n;
+  if (p < 1 - TAIL_Q) return main * countCurve(p / (1 - TAIL_Q));
+  let t = (p - (1 - TAIL_Q)) / TAIL_Q * TAIL_W.reduce((s, w) => s + w, 0), i = 0;
+  while (i < k && t >= TAIL_W[i]) t -= TAIL_W[i++];
+  return main + i / n;   // jumps to the next number exactly at the given times
+};
+let step = 1;
+const slideEl = () => document.querySelectorAll('.slide')[cur];
+const stepsOf = el => el ? Math.max(1, ...[...el.querySelectorAll('[data-add]')].map(x => +x.dataset.add)) : 1;
+// TEMPORARY for testing: position in the URL (#s=3.2 = slide 3, step 2; &u=<id> = selected user)
+let viewUser = null;
+function writeHash() {
+  if (!S.length) return;
+  history.replaceState(null, '', '#s=' + (cur + 1) + (step > 1 ? '.' + step : '') + (viewUser ? '&u=' + viewUser : ''));
+}
+function readHash() {
+  const p = new URLSearchParams(location.hash.slice(1));
+  const [s, st] = (p.get('s') || '').split('.').map(Number);
+  return { slide: s ? s - 1 : 0, step: st || 1, user: p.get('u') };
+}
+// ---- Build-up engine (applies to ALL slides, do not rebuild anything per slide) ----
+// Rules:
+//  1. A slide builds itself automatically: elements with data-auto="MS" appear MS after start. Content is only ADDED, never replaced.
+//  2. Everything already visible glides smoothly to the new position (flip). Newly appearing elements start with the same
+//     offset as their neighbours and glide along (never fall through other texts).
+//  3. Ranking/foot (.foot with data-auto) keeps its space free from the start and only fades in.
+//     Latecomers with data-reserve="MS": from MS their space is planned (the group before glides to the final position right away),
+//     later they only fade in. This way nothing moves after a deliberate pause, and the start stays centred.
+//  4. Progress bar at the top = build-up of the current slide (min. 0.75 s). Tap during it = final state immediately,
+//     tap afterwards = next. Back (‹, swipe right, ←) and ✕ always work.
+//  5. Tap steps (data-add="N"). Their space is planned already at the last auto element of the step before,
+//     so nothing shifts after the tap.
+//  6. Big numbers count up (cnt()); duration is included in buildTime.
+//  8. The headline (.kicker) appears only once the first main content is there: data-kick="MS" on the kicker, otherwise 1.3 s.
+//  7. Optional teaser (<div class="teaser"> in the hero): stands large in the middle on slide change, disappears after
+//     TEASE ms, only then the slide builds up. Not part of the finished slide. Tap skips it.
+let building = false, timers = [], buildEnd = 0, entering = false, enterT = null;
+const stepOfEl = x => +(x.closest('[data-add]')?.dataset.add || 1);
+const syncHas = el => { el.classList.toggle('has-cmed', !!el.querySelector('.medmark.in')); el.classList.toggle('has-user', !!el.querySelector('.usermark.in')); el.classList.toggle('has-peak', !!el.querySelector('.peakmark.in')); el.classList.toggle('has-vals', !!el.querySelector('.valsmark.in')); el.classList.toggle('has-med', !!el.querySelector('.medline.in')); el.classList.toggle('has-y25', !!el.querySelector('.y25line.in')); };
+function flip(el, change) {
+  const items = [...el.querySelectorAll('.hero > *, .page > .board, .page > .foot')];
+  const wasHidden = new Set(items.filter(x => x.offsetParent === null));
+  // visible position NOW (including a running glide), then stop the running movement and measure again
+  const before = new Map(items.map(x => [x, x.getBoundingClientRect().top]));
+  const bw = new Map(items.filter(x => x.classList.contains('lead')).map(x => [x, x.getBoundingClientRect().width]));
+  items.forEach(x => { x.style.transition = 'none'; x.style.translate = ''; x.style.scale = ''; });
+  change(); syncHas(el);
+  if (reduced) return;
+  // offset of the visible elements; newly appeared ones glide along with this offset (instead of falling in from above)
+  const shifts = items.filter(x => !wasHidden.has(x) && x.offsetParent !== null).map(x => before.get(x) - x.getBoundingClientRect().top);
+  const common = shifts.length ? Math.max(...shifts) : 0;
+  items.forEach(x => {
+    if (x.offsetParent === null) { x.style.transition = ''; return; }
+    const dy = wasHidden.has(x) ? common : before.get(x) - x.getBoundingClientRect().top;
+    const w = bw.has(x) && !wasHidden.has(x) ? bw.get(x) / x.getBoundingClientRect().width : 1, sc = Math.abs(w - 1) > .01 ? w : 1;
+    // always return transitions (otherwise e.g. the headline does not fade in but jumps in)
+    if (!dy && sc === 1) { x.style.transition = ''; return; }
+    x.style.transition = 'none'; x.style.translate = `0 ${dy}px`; if (sc !== 1) x.style.scale = sc;
+    void x.offsetWidth;   // fix the start position, then start gliding in the same step (no frame offset)
+    x.style.transition = 'translate .8s cubic-bezier(.3,.7,.2,1), scale .8s cubic-bezier(.3,.7,.2,1), opacity .7s ease'; x.style.translate = '0 0'; if (sc !== 1) x.style.scale = '1';
+  });
+}
+// Headline: 1 s after the last content (without ranking) is finished – lists/charts
+// count with their duration (data-hold − 0.9 s), big numbers with their count-up. The ranking (.foot) appears AT THE SAME TIME.
+// Lists plan time for all rows; what fitList hides for lack of space is subtracted here (otherwise a long pause after place 1)
+const savedBy = c => c.classList.contains('shuf') ? [...c.children].filter(r => r.hidden).length * +(c.dataset.gap || 1100) : 0;
+const autoOf = (el, x) => +x.dataset.auto - [...el.querySelectorAll('.shuf[data-auto], [data-opt].off')].reduce((s, c) =>
+  s + (+c.dataset.auto < +x.dataset.auto ? (c.classList.contains('off') ? +c.dataset.opt : savedBy(c)) : 0), 0);   // .off = omitted step (optional)
+const holdOf = x => (+x.dataset.hold || 900) - savedBy(x);
+function kickTime(el) {
+  const pc = paceOf(el); let last = -1;
+  el.querySelectorAll('[data-auto]').forEach(x => { if (stepOfEl(x) !== 1 || x.classList.contains('off') || x.classList.contains('foot') || x.closest('.foot')) return;
+    last = Math.max(last, pc * autoOf(el, x) + Math.max(0, holdOf(x) - 900)); });
+  el.querySelectorAll('.cnt').forEach(c => { if (!c.closest('[data-auto]') && !c.closest('.foot')) last = Math.max(last, 300 + +(c.dataset.dur || 1100)); });
+  return last < 0 ? 1300 : last + 1000;
+}
+const autoTime = (el, x) => x.classList.contains('foot') ? kickTime(el) : paceOf(el) * autoOf(el, x);   // ranking comes together with the headline
+function buildTime(el, s) {
+  let t = 900;
+  const pc = paceOf(el);
+  el.querySelectorAll('[data-auto]').forEach(x => { if (stepOfEl(x) === s && !x.classList.contains('off')) t = Math.max(t, autoTime(el, x) + holdOf(x)); });
+  if (s === 1 && el.querySelector('.hero > .kicker')) t = Math.max(t, kickTime(el) + 900);
+  if (s === 1) {
+    t = Math.max(t, el.querySelectorAll('.hero > *').length * 140 + 700);
+    el.querySelectorAll('.cnt').forEach(c => t = Math.max(t, 300 + +(c.dataset.dur || 1100) + (el.querySelector('.after-count') ? 1100 : 200)));
+    if (el.querySelector('.bar')) t = Math.max(t, 500 + 12 * 140 + 1200);
+  } else {
+  }
+  return reduced ? 750 : Math.max(750, t);   // at least 0.75 s, even without animation
+}
+// When expanded, places 11–30 move directly under place 10 (table without a break, conclusion text after it);
+// when collapsed they are back at the end of the slide (board-more: keeps the drag distance for expanding ready).
+function syncX30(el) {
+  const xl = el.querySelector('.x30list'), top = el.querySelector('.hero > .shuf'); if (!xl || !top) return;
+  if (el.classList.contains('expanded')) {
+    if (xl.previousElementSibling !== top) top.after(xl);
+    xl.style.marginTop = '0px'; const g = xl.getBoundingClientRect().top - top.getBoundingClientRect().bottom;
+    xl.style.marginTop = `${2 - g}px`;   // gap as between two rows (2 px), cancel the gap between slide elements
+  }
+  else if (xl.parentElement !== el.querySelector('.page')) el.querySelector('.page').appendChild(xl);
+}
+function moreHint() {   // hint at the bottom when the ranking or top 20 lies below the screen
+  const el = slideEl(); if (!el) return;
+  syncX30(el);
+  const f = el.querySelector('.foot.in, .more30.in');   // ranking or „Top 30“ button present → extra rows are ready
+  if (f && !el.classList.contains('board-open')) flip(el, () => el.classList.add('board-open'));   // Preparing extra rows shifts the slide: glide instead of jump
+  // Places 11–30 follow directly after place 10 (the list stands centred, the slide ends lower → pull the gap away;
+  // measured from the end of the top-10 list, the button is invisible when expanded)
+  const xl = el.querySelector('.x30list'), mb = el.querySelector('.more30');
+  if (xl && f && !el.classList.contains('expanded')) { xl.style.marginTop = ''; const gap = xl.getBoundingClientRect().top - mb.previousElementSibling.getBoundingClientRect().bottom; xl.style.marginTop = `calc(.35em - ${Math.max(0, gap)}px)`; }
+  $('#stage').classList.toggle('scrolled', el.scrollTop > 8);
+  $('#more').classList.toggle('on', scrolledDown(el) && cur < S.length - 1);   // „Weiter ›“ exactly when a tap does not advance
+}
+function expandBoard(scroll) {
+  const el = slideEl(); if (!el) return;
+  el.classList.add('expanded'); syncX30(el);
+  const t = scroll && el.classList.contains('board-open') && (el.querySelector('.x30list') || el.querySelector('.page .foot'));
+  el._expAt = performance.now();   // do not collapse again while scrolling there
+  if (t) el.scrollTo({ top: t.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop - 60, behavior: 'smooth' });
+  moreHint();
+}
+document.addEventListener('scroll', e => { const s = e.target; if (!s.classList?.contains('slide')) return;
+  if (s.scrollTop > 8) s.classList.add('expanded'); else if (!(performance.now() - (s._expAt || 0) < 1200)) s.classList.remove('expanded');   // very top = initial state
+  moreHint(); }, true);
+$('#more').addEventListener('click', e => { if (!e.target.closest('button')) return; e.stopPropagation(); if (building) finishNow(slideEl()); next(); });
+document.addEventListener('click', e => { if (e.target.closest('.top20:not(.share)')) { e.stopPropagation(); expandBoard(true); } }, true);
+function progress(dur) {
+  const p = $('#prog'), b = p.querySelector('b');
+  p.classList.remove('done');
+  b.style.transition = 'none'; b.style.width = '0'; void b.offsetWidth;
+  b.style.transition = `width ${dur}ms linear`; b.style.width = '100%';
+  building = dur > 0; buildEnd = performance.now() + dur;
+  timers.push(setTimeout(() => { building = false; p.classList.add('done'); moreHint(); }, dur));
+}
+const TEASE = 2200;   // minimum display time of a teaser
+// display time grows with the text length so it can be read calmly: 1.2 s + 35 ms per character, at least 2.2 s
+const teaseDur = t => t ? +(t.dataset.tease || Math.max(TEASE, Math.round(1200 + 35 * t.textContent.trim().length))) : 0;
+const PACE = 1.6;     // base pace: gaps between elements (slides with .paced are timed individually)
+const paceOf = el => el.querySelector('.paced') ? 1 : PACE;
+function startStep(el, s, first = false) {
+  timers.forEach(clearTimeout); timers = [];
+  const tz = teaseDur(el.querySelector('.teaser'));
+  const off = first && el.querySelector('.teaser') && !reduced ? tz + 450 : 0, pc = paceOf(el);
+  if (first) {
+    if (off) { el.classList.add('teasing'); timers.push(setTimeout(() => el.classList.remove('teasing'), tz), setTimeout(() => play(el), tz + 450)); }
+    else play(el);
+    const k = el.querySelector('.hero > .kicker');   // headline LAST: when all content is there, before the ranking
+    if (k) timers.push(setTimeout(() => el.classList.add('kick'), reduced ? 0 : off + kickTime(el)));
+  }
+  el.querySelectorAll('[data-reserve]').forEach(x => {
+    if (stepOfEl(x) !== s) return;
+    const reserve = () => flip(el, () => x.classList.add('rsv'));
+    if (reduced || !+x.dataset.reserve) reserve(); else timers.push(setTimeout(reserve, off + pc * +x.dataset.reserve));
+  });
+  el.querySelectorAll('[data-auto]').forEach(x => {
+    if (stepOfEl(x) !== s) return;
+    const reveal = () => { flip(el, () => { x.classList.add('in'); el.querySelectorAll(`h2.lead[data-shrink="${x.dataset.auto}"]`).forEach(h => h.classList.add('shrunk')); }); if (x.dataset.fx) FX[x.dataset.fx](x); moreHint();
+      x.querySelectorAll('.cnt').forEach(c => { if (c.closest('[data-auto]') === x) countUp(c, el); }); };   // only own counters, not those of nested elements
+    if (reduced || (+x.dataset.auto === 0 && !off)) reveal(); else timers.push(setTimeout(reveal, off + autoTime(el, x)));
+  });
+  const nextAdd = [...el.querySelectorAll(`[data-add="${s + 1}"]`)];
+  if (nextAdd.length) {
+    const last = Math.max(0, ...[...el.querySelectorAll('[data-auto]')].filter(x => stepOfEl(x) === s).map(x => +x.dataset.auto));
+    const plan = () => flip(el, () => nextAdd.forEach(x => x.classList.add('rsv')));
+    if (reduced) plan(); else timers.push(setTimeout(plan, off + pc * last));
+  }
+  progress(buildTime(el, s) + off);
+  $('#back').hidden = cur === 0 && step === 1;
+  writeHash();
+}
+// effects that run when an element appears (data-fx), and their immediate final state
+const FX = {
+  // Top list: places stand as empty rows; entries come one by one (schedule DROP), place 1 last after a pause.
+  // data-order="random" (series, fall from above with impact) or "countdown" (movies: 5 → 2, fade in in place)
+  drop(c) {
+    c.classList.remove('shake');
+    const rows = [...c.children].filter(r => !r.hidden), n = rows.length;
+    const first = rows.filter(r => r.dataset.rank === '0'), rest = rows.filter(r => r.dataset.rank !== '0'), T = DROP(n, +(c.dataset.gap || 1100), first.length);
+    c.classList.remove('settled'); rows.forEach(r => r.classList.remove('done'));
+    const falls = c.dataset.order !== 'countdown';
+    const order = (falls ? rest.map(r => [Math.random(), r]).sort((a, b) => a[0] - b[0]).map(x => x[1]) : rest.reverse()).concat(first);
+    rows.forEach(r => r.classList.remove('hit'));
+    if (!falls) { order.forEach((r, k) => timers.push(setTimeout(() => r.classList.add('done'), T.at(k)))); timers.push(setTimeout(() => c.classList.add('settled'), T.settled)); return; }
+    const top = $('#stage').getBoundingClientRect().top;
+    order.forEach((r, k) => {
+      const big = r.classList.contains('top3'), d = r.getBoundingClientRect().top - top + r.offsetHeight,
+            fall = Math.round(420 * Math.sqrt(d / 100));   // gravity: t ~ √fall height
+      r.style.setProperty('--fall', -d + 'px'); r.style.setProperty('--ft', fall + 'ms');
+      timers.push(setTimeout(() => r.classList.add('done'), T.at(k)),
+        setTimeout(() => { r.classList.add('hit'); if (big) { c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake'); } }, T.at(k) + fall));
+    });
+    timers.push(setTimeout(() => c.classList.add('settled'), T.settled));
+  },
+};
+const DROP = (n, gap = 1100, g = 1) => { const at = k => 1000 + Math.min(k, n - g) * gap + (k >= n - g ? 750 : 0), settled = at(n - 1) + 700; return { at, settled, end: settled + 600 }; };   // g = entries at place 1 (tie: they come together)
+const FXEND = { drop(c) { const falls = c.dataset.order !== 'countdown'; [...c.children].forEach(r => r.classList.add('done', ...(falls ? ['hit'] : []))); c.classList.add('settled'); } };
+// ONLY definition of the final state of a slide (up to step s). Everything an animation leaves behind at the end
+// (number, bar, quip above the number, lists, shrunk headline, chart markers) is set here –
+// used by finishNow (tap/back/URL jump) and the gallery. New effects: add the final state here, nowhere else.
+function endState(el, s) {
+  el.classList.add('kick');
+  el.querySelectorAll('[data-auto]').forEach(x => { if (stepOfEl(x) <= s) x.classList.add('in', ...(x.dataset.reserve !== undefined ? ['rsv'] : [])); });
+  el.querySelectorAll(`[data-add="${s + 1}"]`).forEach(x => x.classList.add('rsv'));
+  el.querySelectorAll('.cnt').forEach(c => { c._skip = true; if (stepOfEl(c) <= s) { c.textContent = nf(+c.dataset.n); barOf(c)?.style.setProperty('--p', 1); hypeFinal(c, el); } });
+  syncHas(el);
+  el.querySelectorAll('[data-fx].in').forEach(x => FXEND[x.dataset.fx]?.(x));
+  el.querySelectorAll('h2.lead[data-shrink]').forEach(h => { if (el.querySelector(`[data-auto="${h.dataset.shrink}"].in`)) h.classList.add('shrunk'); });
+}
+function finishNow(el) {   // finish the build-up immediately (tap during build-up, back, URL jump)
+  timers.forEach(clearTimeout); timers = [];
+  // also in the 0.45 s window between teaser end and start (teasing already gone, play not yet there) – otherwise the content would stay invisible
+  if (el.classList.contains('teasing') || (el.querySelector('.teaser') && !el.classList.contains('play'))) { el.classList.remove('teasing'); play(el); }
+  endState(el, step); setTimeout(moreHint, 50);
+  void el.offsetWidth;   // let new animations be created first, then finish them
+  el.querySelectorAll('[style*="translate"], [style*="scale"]').forEach(x => { x.style.transition = 'none'; x.style.translate = ''; x.style.scale = ''; });
+  if (el.getAnimations) el.getAnimations({ subtree: true }).forEach(a => { try { a.finish(); } catch {} });
+  const b = $('#prog b'); b.style.transition = 'none'; b.style.width = '100%'; $('#prog').classList.add('done'); building = false;
+}
+function setStep(s) {
+  const el = slideEl();
+  if (s < step) {   // back: remove content of later steps again, step stands finished immediately
+    step = s;
+    flip(el, () => { el.dataset.s = step; el.querySelectorAll('[data-auto]').forEach(x => { if (stepOfEl(x) > step) x.classList.remove('in', 'rsv'); }); });
+    finishNow(el); $('#back').hidden = cur === 0 && step === 1; writeHash(); return;
+  }
+  flip(el, () => { step = s; el.dataset.s = step; });
+  startStep(el, step);
+}
+function next() {
+  if (entering) return;
+  if (building) { finishNow(slideEl()); return; }   // tap during build-up: final state immediately
+  if (step < stepsOf(slideEl())) setStep(step + 1); else show(cur + 1);
+}
+function prev() { if (step > 1) setStep(step - 1); else show(cur - 1); }
+function show(i) {
+  const was = cur;
+  cur = Math.max(0, Math.min(S.length - 1, i));
+  if (was === cur && i !== cur) return;
+  // just switch – the old slide fades out in its final state (do not reset, otherwise it jumps)
+  document.querySelectorAll('.slide').forEach((el, j) => el.classList.toggle('on', j === cur));
+  step = 1;
+  const el = slideEl();
+  const th = THEMES[cur % THEMES.length], st = $('#stage');
+  const colorChange = st.style.getPropertyValue('--a') !== th[0];
+  st.style.setProperty('--a', th[0]); st.style.setProperty('--b', th[1]);
+  // transition: old content fades out, colour flows, short calm – only then the new slide builds up
+  clearTimeout(enterT); timers.forEach(clearTimeout); timers = [];
+  const b = $('#prog b'); b.style.transition = 'none'; b.style.width = '0'; $('#prog').classList.remove('done');
+  if (!el) return;
+  // reset completely: discard old final states (filled animations, counters, comment, leftover glide offsets)
+  el.dataset.s = 1;
+  el.querySelectorAll('[data-auto].in, .rsv').forEach(x => x.classList.remove('in', 'rsv')); syncHas(el);
+  el.classList.add('resetting');   // reset without cross-fades (otherwise the old state flashes)
+  el.classList.remove('play', 'teasing', 'kick', 'board-open', 'expanded'); el.scrollTop = 0; $('#stage').classList.remove('scrolled'); $('#more').classList.remove('on');
+  el.querySelectorAll('.cnt').forEach(c => { c._skip = true; c.textContent = '0'; barOf(c)?.style.removeProperty('--p'); });
+  el.querySelectorAll('.hype').forEach(x => x.innerHTML = '&nbsp;');
+  el.querySelectorAll('h2.lead.shrunk').forEach(h => h.classList.remove('shrunk'));
+  el.querySelectorAll('[style*="translate"], [style*="scale"]').forEach(x => { x.style.transition = 'none'; x.style.translate = ''; x.style.scale = ''; });
+  el.classList.add('wait'); entering = true; building = true;
+  void el.offsetWidth; el.classList.remove('resetting');
+  el.classList.toggle('has-teaser', !!el.querySelector('.teaser'));
+  enterT = setTimeout(() => { el.classList.remove('wait'); entering = false; startStep(el, 1, true); },
+                      reduced || was < 0 ? 0 : colorChange ? 700 : 300);
+}
+// recognise a slide (for user switch): its first headline, which exists only once per topic
+const slideKey = el => el?.querySelector('.kicker')?.textContent.trim() || null;
+// Posters heal themselves: if a file is replaced in Jellyfin, the entry gets a new ID and the old image
+// no longer exists. Every poster is checked; if it is missing, the page looks up the title in Jellyfin (with the user's login)
+// and takes the image of the entry with the same name. Applies to all posters of all slides, without rebuilding the data.
+const normT = t => String(t || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+function healPosters(tiles) {
+  const titles = new Map();
+  (function walk(o) { if (Array.isArray(o)) return o.forEach(walk); if (!o || typeof o !== 'object') return;
+    if (typeof o.poster === 'string' && o.title) titles.set(o.poster, o.title); Object.values(o).forEach(walk); })(tiles);
+  titles.forEach((title, id) => {
+    const probe = new Image();
+    probe.onerror = async () => {
+      try {
+        const q = `poster?t=${encodeURIComponent(title)}${shareCode ? '&c=' + shareCode : ''}`;
+        const { body } = await api(q);
+        if (body.id) document.querySelectorAll(`[style*="${id}"]`).forEach(e => { e.style.backgroundImage = e.style.backgroundImage.replace(id, body.id); });
+      } catch {}
+    };
+    probe.src = img(id);
+  });
+}
+function render(d, keepKey) {
+  shareGen++; shareUrl = null; sharePending = null; setTimeout(prepShare, 0);   // story link in advance (also after a user switch in the admin menu)
+  S = buildSlides(d);
+  if (!S.length) return message('<div class="sub">Für dich gibt es gerade keine Folien.</div>');   // everything this user would have is switched off
+  $('#slides').innerHTML = S.map(h => `<section class="slide" data-s="1"><div class="page">${h}</div></section>`).join('');
+  document.querySelectorAll('.slide').forEach(s => s.querySelectorAll('.board-more').forEach(b => s.appendChild(b)));
+  document.querySelectorAll('.slide').forEach(el => bindChart(el, d.tiles.timeline));
+  healPosters(d.tiles);
+  const fitAll = () => document.querySelectorAll('.slide').forEach(fitShuf);
+  fitAll(); document.fonts?.ready.then(fitAll); window.onresize = () => { clearTimeout(window._fitT); window._fitT = setTimeout(fitAll, 200); };
+  const pos = readHash(); cur = -1;
+  if (keepKey !== undefined) {   // user switched: stay on the same slide, otherwise on the one with the same position
+    const all = [...document.querySelectorAll('.slide')], i = all.findIndex(s => slideKey(s) === keepKey.key);
+    pos.slide = i >= 0 ? i : keepKey.idx; pos.step = 1;
+  }
+  show(Math.min(pos.slide, S.length - 1));
+  for (let k = 1; k < pos.step && step < stepsOf(slideEl()); k++) { finishNow(slideEl()); setStep(step + 1); }
+}
+// Series top (up to 10) has priority: if the slide does not fit without scrolling, the ranking at the bottom is shortened first
+// (from the bottom; own row outside the top 5 last – if necessary only the headline + „Top 20 anzeigen“ remain), then the list down to min. 5.
+// Repeatable (only hides): runs on build-up, after fonts load and on resize.
+// For measuring: everything not yet faded in briefly takes its space (invisible) = real final layout. The return value undoes it.
+function measureAll(el) {
+  const xs = [...el.querySelectorAll('[data-auto]:not(.in):not(.rsv)')]; xs.forEach(x => x.classList.add('rsv'));
+  return () => xs.forEach(x => x.classList.remove('rsv'));
+}
+// ---- One-line rule (applies to ALL slides): these elements never break into a second line and never touch their neighbour.
+// If the text is too wide (long title, large system font, wide font) its font size shrinks, down to `min`. Checked by tools/check_layout.py.
+//   sel    elements that must stay on one line        target  what gets smaller (default: the element itself)
+//   min    smallest scale; below that: `wrap` = break into lines at that size, otherwise it just stays at the minimum
+const ONE_LINE = [
+  { sel: '.big > small', min: .6, wrap: true, box: e => e.parentElement },       // unit next to the big number
+  { sel: '.grid2 > .stat > b', min: .62, wrap: true, lines: 2 },                 // values in tiles
+  { sel: '.grid2 > .stat > span', min: .75 },                                    // labels in tiles
+  { sel: '.posters .pst > span', min: .7, target: e => e.closest('.posters') },                                     // label below a poster
+  { sel: '.posters .pst > b', min: 1, wrap: true, lines: 2 },                  // title below a poster
+  { sel: '.board > .h > span', min: .65, room: e => { const b = e.parentElement.querySelector('button'); return b ? b.offsetWidth + parseFloat(getComputedStyle(b).fontSize) * .7 : 0; }, box: e => e.parentElement },
+  { sel: '.ymini .ymh, .ymini .brow', min: .7, target: e => e.closest('.ymini') },   // small charts shrink together
+];
+function fitLines(el) {
+  const jobs = ONE_LINE.flatMap(rule => [...el.querySelectorAll(rule.sel)].map(e => ({ rule, e, t: rule.target?.(e) ?? e }))); if (!jobs.length) return;
+  const undo = measureAll(el), counters = [...el.querySelectorAll('.cnt')].map(c => [c, c.textContent]);
+  counters.forEach(([c]) => c.textContent = nf(+c.dataset.n, +(c.dataset.dec || 0)));   // measure with the final number, even while it is counting
+  jobs.forEach(({ e, t, rule }) => { t.style.fontSize = ''; e.style.whiteSpace = 'nowrap'; if (rule.box) rule.box(e).style.whiteSpace = 'nowrap'; });
+  const scale = new Map();
+  for (const { rule, e, t } of jobs) {
+    const box = rule.box?.(e) ?? e; if (!box.clientWidth) continue;
+    const own = e.offsetWidth + parseFloat(getComputedStyle(e).marginLeft || 0);
+    const need = rule.room ? e.scrollWidth : rule.box ? own : e.scrollWidth, free = rule.room ? box.clientWidth - rule.room(e) : rule.box ? own - (box.scrollWidth - box.clientWidth) : e.clientWidth;
+    if (need <= free + .5) continue;
+    let f = (free - 1) / need;
+    if (f < rule.min) { f = rule.min; if (rule.wrap) { e.style.whiteSpace = 'normal'; if (rule.box) rule.box(e).style.whiteSpace = ''; } }
+    scale.set(t, Math.min(f, scale.get(t) ?? 1));
+  }
+  const apply = (t, f) => t.style.fontSize = parseFloat(getComputedStyle(t).fontSize) / parseFloat(getComputedStyle(t.parentElement).fontSize) * f + 'em';
+  for (const [t, f] of scale) apply(t, f);
+  for (const { rule, e } of jobs) if (rule.lines && scale.has(e)) for (let k = 0; k < 8 && e.offsetHeight > parseFloat(getComputedStyle(e).lineHeight) * (rule.lines + .5); k++) apply(e, .95);   // still too many lines
+  counters.forEach(([c, txt]) => c.textContent = txt); undo();
+}
+function fitShuf(el) {
+  const pg = el.querySelector('.page'); if (pg) pg.style.fontSize = '';
+  fitLines(el); fitList(el);
+  // Last resort (large font in the phone settings): if something still sticks out of the slide, its font is reduced in small steps (max. 20 %)
+  if (!pg || el.clientHeight <= 200 || el.classList.contains('expanded')) return;
+  const leads = [...el.querySelectorAll('h2.lead[data-shrink]:not(.shrunk)')]; leads.forEach(h => h.classList.add('shrunk'));
+  const undo = measureAll(el);
+  for (let f = .98; f >= .8 && el.scrollHeight > el.clientHeight + 1; f -= .02) pg.style.fontSize = f.toFixed(2) + 'em';
+  undo(); leads.forEach(h => h.classList.remove('shrunk'));
+}
+const LIST_KEEP = 7;   // this many rows take priority over expendable steps
+function fitList(el) {
+  const c = el.querySelector('.shuf'); if (!c) return;
+  const all = c._rows || (c._rows = [...c.children]), max = all.length;
+  const setN = n => { all.forEach((r, i) => r.hidden = i >= n); c.classList.toggle('dense', n > 5);
+    const k = el.querySelector('.topn'); if (k) k.textContent = n; };
+  const xs = [...el.querySelectorAll('.page .board .x')];
+  // from bottom to top; an own row outside the top 5 (pinned at the bottom) only at the very end – so the list stays gapless
+  const pinned = x => x.classList.contains('me') && !(+x.firstElementChild?.textContent <= 5);
+  // two rankings side by side: shorten alternately so that one does not stand empty
+  const nr = x => [...x.parentElement.children].indexOf(x);
+  const bRows = [...xs.filter(x => !pinned(x)).reverse().sort((a, b) => nr(b) - nr(a)), ...xs.filter(pinned)];
+  const opts = [...el.querySelectorAll('[data-opt]')]; opts.forEach(x => x.classList.remove('off'));
+  xs.forEach(x => x.classList.remove('cut')); setN(max);
+  const undo = measureAll(el);
+  const over = () => el.scrollHeight > el.clientHeight + 1;
+  if (el.clientHeight > 200) {   // measure only at real size
+    for (const x of bRows) { if (!over()) break; x.classList.add('cut'); }
+    for (let n = max - 1; n >= LIST_KEEP && over(); n--) setN(n);
+    if (over()) {   // below LIST_KEEP rows: drop expendable things first, then refill with the gained space (min. 5)
+      opts.forEach(x => x.classList.add('off')); setN(max);
+      for (let n = max - 1; n >= 5 && over(); n--) setN(n);
+    }
+  }
+  undo();
+}
+function message(html) {
+  $('#slides').innerHTML = `<section class="slide on"><div class="hero center">${html}</div></section>`;
+}
+// Navigation: tap left (30 %) = back, otherwise forward; swipe; keyboard. Links/selects/chart excluded.
+const stage = $('#stage'); let touchX = null, swiped = false;
+let touchY = null;
+stage.addEventListener('touchstart', e => { touchX = e.touches[0].clientX; touchY = e.touches[0].clientY; swiped = false; }, { passive: true });
+stage.addEventListener('touchend', e => {
+  if (touchX === null) return;
+  const dx = e.changedTouches[0].clientX - touchX, dy = e.changedTouches[0].clientY - touchY; touchX = null;
+  const el = slideEl();
+  if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx) * .7) { swiped = true; return; }   // vertical scrolling is never a slide change
+  if (Math.abs(dx) > 50) {
+    swiped = true;
+    if (dx > 0 && (el?.classList.contains('expanded') || el?.scrollTop > 8)) return;   // expanded table: swipe-back off
+    dx > 0 ? prev() : next();
+  }
+});
+// Scrolled down (table/ranking open), a tap does not count as „next“ – only again when (almost)
+// at the very top: at most 20 px tolerance (strict; 10 % of the scroll distance was too loose)
+const scrolledDown = el => !!el && el.scrollTop > 20;
+stage.addEventListener('click', e => {
+  if (swiped) { swiped = false; return; }
+  if (e.target.closest('a, button, select') || !S.length) return;
+  if (scrolledDown(slideEl())) return;
+  next();
+});
+$('#back').addEventListener('click', e => { e.stopPropagation(); prev(); });
+const leave = () => { location.href = BASE + '/web/#/home'; };
+document.addEventListener('keydown', e => {
+  if (e.target.closest && e.target.closest('select')) return;
+  if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); next(); }
+  else if (e.key === 'ArrowLeft') prev();
+  else if (e.key === 'Escape' || e.key === 'Backspace' || e.key === 'BrowserBack' || e.key === 'GoBack') { e.preventDefault(); leave(); }
+});
+
+function jellyfinToken() {
+  try {
+    const servers = (JSON.parse(localStorage.getItem('jellyfin_credentials') || '{}').Servers || []).filter(s => s.AccessToken && s.UserId);
+    if (!servers.length) return null;
+    const m = servers.find(s => [s.ManualAddress, s.LocalAddress, s.RemoteAddress].some(a => a && a.replace(/\/$/, '') === location.origin + BASE));
+    return (m || servers.sort((a, b) => (b.DateLastAccessed || 0) - (a.DateLastAccessed || 0))[0]).AccessToken;
+  } catch { return null; }
+}
+async function api(path) {
+  const r = await fetch(BASE + '/wrapped/api/' + path, token ? { headers: { Authorization: `MediaBrowser Token="${token}"` } } : {});
+  return { status: r.status, body: await r.json().catch(() => ({})) };
+}
+const loginMsg = t => message(`<div class="kicker">${N} Wrapped</div><div class="big">${Y}</div><div class="sub">${t}</div>
+  <a class="btn" href="${BASE}/web/#/login">Bei ${N} anmelden</a><div class="note">Danach diese Seite neu laden.</div>`);
+
+// Story link (?s=<code>): review without login, exactly like logged in
+const shareCode = new URLSearchParams(location.search).get('s');
+async function startShared() {
+  token = jellyfinToken();   // only needed when the server shows links to signed-in users only
+  const { status, body } = await api('shared?c=' + encodeURIComponent(shareCode));
+  if (status === 401) return loginMsg(`Diesen Rückblick siehst du nur, wenn du bei ${N} angemeldet bist.`);
+  if (status !== 200 || !body.stats) return message('<div class="sub">Dieser Link ist ungültig oder abgelaufen.</div>');
+  ctx = body; render(body.stats);
+}
+// Fetch the story link already on load (sharing only worked on the 2nd–3rd click otherwise). Mobile browsers open the share menu
+// and write to the clipboard only directly after a tap – if the click first waits for the server, it is blocked.
+let shareUrl = null, sharePending = null, shareGen = 0;
+function prepShare() {
+  if (shareUrl || !DECK.sharing) return Promise.resolve(shareUrl);
+  const g = shareGen;   // discard the answer for a user who has since been switched
+  return sharePending ||= (shareCode ? Promise.resolve(shareCode) : api('sharelink' + (viewUser ? '?user=' + viewUser : '')).then(r => r.body.code, () => null))
+    .then(c => { const u = c ? `${location.origin}${BASE}/wrapped/?s=${c}` : null; if (g !== shareGen) return u; sharePending = null; return shareUrl = u; });
+}
+function copyText(t) {   // without waiting, in the same click: Clipboard API first, otherwise the old execCommand
+  // In app WebViews (Jellyfin Mobile) the Clipboard API exists but is denied → then execCommand too
+  if (navigator.clipboard?.writeText) return navigator.clipboard.writeText(t).catch(() => copyOld(t));
+  return copyOld(t);
+}
+function copyOld(t) {
+  const ta = Object.assign(document.createElement('textarea'), { value: t }); ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta); ta.select();
+  const ok = document.execCommand('copy'); ta.remove(); return ok ? Promise.resolve() : Promise.reject();
+}
+async function shareStory(btn) {
+  const url = shareUrl || await prepShare();   // normally already there → no waiting before share()/clipboard
+  if (!url) { btn.textContent = 'Teilen gerade nicht möglich'; return; }
+  // Phone: system share menu (WhatsApp, Instagram …). Desktop: link to the clipboard, visibly confirmed.
+  if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+    try { await navigator.share({ title: `Mein ${N} Wrapped ${Y}`, url }); return; } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const old = btn.dataset.label || (btn.dataset.label = btn.textContent);
+  try { await copyText(url); btn.textContent = 'Link kopiert ✓'; setTimeout(() => btn.textContent = old, 2500); }
+  catch { prompt('Link zum Teilen (kopieren):', url); }
+}
+document.addEventListener('click', e => { const b = e.target.closest('.share'); if (b) { e.stopPropagation(); shareStory(b); } }, true);
+async function loadConfig() {
+  const [{ body }] = await Promise.all([api('config').catch(() => ({ body: {} })), loadDeck()]);
+  if (body.server_name) N = body.server_name;
+  if (body.year) Y = +body.year;
+  DECK.off = new Set(body.disabled_slides || []); DECK.sharing = body.sharing !== 'off';   // settings of the server; without them everything is on
+  document.title = `${N} Wrapped ${Y}`;
+  $('#close')?.setAttribute('aria-label', `Wrapped schließen, zurück zu ${N}`);
+}
+async function start() {
+  await loadConfig();
+  if (shareCode) return startShared();
+  token = jellyfinToken();
+  if (!token) return loginMsg(`Melde dich zuerst bei ${N} an, dann siehst du hier deinen Jahresrückblick.`);
+  const { status, body } = await api('me');
+  if (status === 401) return loginMsg('Deine Anmeldung ist abgelaufen. Bitte melde dich neu an.');
+  if (status !== 200) return message('<div class="sub">Der Server ist gerade nicht erreichbar. Versuch es später noch mal.</div>');
+  ctx = body;
+  const want = readHash().user;
+  if (want && body.user.admin && want !== body.user.id) {
+    const r = await api('stats?user=' + want);
+    if (r.body.stats) { viewUser = want; render(r.body.stats); } else if (body.stats) render(body.stats);
+  } else if (body.stats) render(body.stats);
+  else message(`<div class="kicker">${N} Wrapped</div><div class="big">${Y}</div><div class="sub">Hallo ${esc(body.user.name)}! Für dich gibt es dieses Jahr leider noch keinen Rückblick. Schau einfach mehr ${N}. 🍿</div>`);
+  if (body.user.admin && body.users?.length) {
+    $('#pick').innerHTML = `<select aria-label="User wählen">${body.users.map(u => `<option value="${u.id}"${u.id === (viewUser || body.user.id) ? ' selected' : ''}>${esc(u.name)}${u.has_stats ? '' : ' (–)'}</option>`).join('')}</select>`;
+    $('#pick select').onchange = async e => {
+      const r = await api('stats?user=' + e.target.value);
+      viewUser = e.target.value === body.user.id ? null : e.target.value;
+      const keep = { key: slideKey(slideEl()), idx: Math.max(0, cur) };
+      r.body.stats ? render(r.body.stats, keep) : message('<div class="sub">Kein Rückblick für diesen User.</div>');
+    };
+  }
+}
+// Keep the screen awake while Wrapped is open and visible: Wake Lock API (Chrome, Safari from 16.4);
+// where that does not exist (e.g. older Android WebViews), an invisible, silent mini video in an endless loop.
+// Browsers often allow it only after a touch – so retry on every tap as well.
+(() => {
+  let lock = null, vid = null;
+  async function on() {
+    if (document.visibilityState !== 'visible' || (lock && !lock.released)) return;
+    if ('wakeLock' in navigator) { try { lock = await navigator.wakeLock.request('screen'); return; } catch {} }
+    if (!vid) { vid = document.createElement('video'); vid.src = 'keepawake.mp4'; vid.muted = true; vid.loop = true; vid.playsInline = true;
+      vid.setAttribute('playsinline', ''); vid.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none'; document.body.appendChild(vid); }
+    if (vid.paused) vid.play().catch(() => {});
+  }
+  document.addEventListener('visibilitychange', on);
+  ['click', 'touchend', 'keydown'].forEach(e => document.addEventListener(e, on, { passive: true }));
+  on();
+})();
+// ?dev=1: only load the functions (for texte.html, the overview of all text variants), show nothing
+// DEVELOPMENT (not for release): ?dev=gallery shows every slide in all variants that occur for the users
+async function gallery() {
+  token = jellyfinToken(); await loadConfig();
+  const me = (await api('me')).body;
+  document.body.innerHTML = '<div id="gal"><h1>All slides in all variants</h1><p id="gst">Loading …</p></div>';
+  for (const e of [document.documentElement, document.body]) Object.assign(e.style, { overflow: 'auto', height: 'auto' });   // scrollbar also without :has()
+  if (!token) return $('#gst').innerHTML = `Not signed in: please <a href="${BASE}/web/#/login" style="color:inherit">sign in to Jellyfin</a> in this browser first, then reload.`;
+  if (!me.user?.admin) return $('#gst').textContent = 'Admins only.';
+  const tmpl = (t, subs) => { for (const [x, y] of subs) if (x && x.length > 1) t = t.split(x).join(y); return t.replace(/\d+([.,]\d+)?/g, '#').replace(/\s+/g, ' ').trim(); };
+  const groups = new Map(), users = me.users.filter(u => u.has_stats);
+  for (const [n, u] of users.entries()) {
+    $('#gst').textContent = `Building ${n + 1}/${users.length} …`;
+    const d = (await api('stats?user=' + u.id)).body.stats; if (!d) continue;
+    const subs = []; (function walk(o, k) { if (Array.isArray(o)) return o.forEach(x => walk(x, k)); if (o && typeof o === 'object') return Object.entries(o).forEach(([kk, v]) => walk(v, kk));
+      if (typeof o === 'string' && /^(title|examples|titles|genre|top_genre|top_series)$/.test(k)) subs.push([o, '‹Titel›']); if (typeof o === 'string' && k === 'name') subs.push([o, '‹Name›']); })(d.tiles);
+    subs.push([d.user, '‹Name›']); subs.sort((a, b) => b[0].length - a[0].length);
+    const built = buildSlides(d);
+    built.forEach((html, i) => {
+      const box = document.createElement('div'); box.innerHTML = html;
+      box.querySelectorAll('.board, .board-more, .foot').forEach(x => x.remove());
+      const key = (box.querySelector('.kicker')?.textContent || '').replace(/\s+/g, ' ').trim().replace(String(Y), 'YYYY');
+      const sig = [...new Set([...box.querySelectorAll('.teaser, h2, .sub, .note, .addl, .eq, .big small')].map(e => tmpl(e.textContent, subs)))].sort().join('|');
+      if (!groups.has(key)) groups.set(key, Object.assign(new Map(), { pos: built.pos[i] }));
+      const g = groups.get(key); if (!g.has(sig)) g.set(sig, { html, i, tl: d.tiles.timeline, users: [] }); g.get(sig).users.push(u.name);
+    });
+  }
+  // one slide per page, page through with ←/→ or selection; the URL (#slide) remembers the page
+  if (!groups.size) return $('#gst').textContent = 'No slides.';
+  const gal = $('#gal'), keys = [...groups.keys()].sort((a, b) => groups.get(a).pos - groups.get(b).pos), slug = k => k.toLowerCase().replace(/[^a-z0-9äöüß]+/g, '-').replace(/^-|-$/g, '');
+  $('#gst').textContent = `${users.length} users · Each card is one variant of the text in its final state, below it who sees it. Browse with ← →.`;
+  gal.insertAdjacentHTML('beforeend', `<div class="gnav"><button id="gprev" aria-label="Previous slide">‹</button><button id="gnext" aria-label="Next slide">›</button>
+    <span class="gpos" id="gpos"></span><select id="gsel">${keys.map((k, i) => `<option value="${i}">${i + 1}. ${esc(k)}</option>`).join('')}</select><h2 id="gh"></h2></div><div class="grow2" id="grow"></div>`);
+  let cur = 0;
+  const page = i => {
+    cur = Math.max(0, Math.min(keys.length - 1, i)); const key = keys[cur], g = groups.get(key), row = $('#grow');
+    history.replaceState(null, '', '#' + slug(key));
+    $('#gpos').textContent = `${cur + 1}/${keys.length}`; $('#gsel').value = cur; $('#gprev').disabled = cur === 0; $('#gnext').disabled = cur === keys.length - 1;
+    $('#gh').innerHTML = `<small>${g.size} variant${g.size === 1 ? '' : 's'}</small>`;
+    row.innerHTML = ''; scrollTo(0, 0);
+    for (const v of [...g.values()].sort((a, b) => b.users.length - a.users.length)) {
+      const th = THEMES[v.i % THEMES.length], card = document.createElement('div'); card.className = 'gcard';
+      card.innerHTML = `<div class="gstage" style="--a:${th[0]};--b:${th[1]}"><section class="slide on play kick" data-s="1"><div class="page">${v.html}</div></section></div>
+        <div class="gwho"><b>${v.users.length}×</b> ${esc(v.users.slice(0, 6).join(', '))}${v.users.length > 6 ? ' …' : ''}</div>`;
+      row.appendChild(card);
+      const el = card.querySelector('.slide');
+      el.querySelectorAll('.teaser, .board-more').forEach(x => x.remove());
+      try { bindChart(el, v.tl); } catch {}
+      endState(el, 99);   // same final state as in the story (no separate imitation)
+    }
+    row.querySelectorAll('.gcard .slide').forEach(fitShuf);
+  };
+  $('#gprev').onclick = () => page(cur - 1); $('#gnext').onclick = () => page(cur + 1); $('#gsel').onchange = e => { page(+e.target.value); e.target.blur(); };
+  // capture: the story keys (Escape = leave Wrapped, space = next) do not apply in the gallery
+  window.addEventListener('keydown', e => {
+    if (e.target.closest?.('select')) return; e.stopImmediatePropagation();
+    if (e.key === 'ArrowRight') { e.preventDefault(); page(cur + 1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); page(cur - 1); }
+  }, true);
+  const want = decodeURIComponent(location.hash.slice(1));
+  page(Math.max(0, keys.findIndex(k => slug(k) === want)));
+}
+const DEV = new URLSearchParams(location.search).get('dev');
+if (DEV === 'gallery') gallery(); else if (DEV) { token = jellyfinToken(); loadConfig(); } else start();
+</script>
+</body>
+</html>

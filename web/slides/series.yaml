@@ -1,0 +1,29 @@
+# Number of series, personal top 10, favourite series. More facts: series_facts.yaml
+when: fav_series.0 and collection.series.count
+data: collection.series
+title: "Deine Serien {year}"
+
+steps:
+  - count: count
+    unit: { one: Serie, other: Serien geschaut }
+
+  - note:
+      - "Der typische User schaut {median}."
+      - choose:
+          - { when: count <= median, text: "" }
+          - { when: rank, text: " Du bist auf Platz&nbsp;{rank}." }
+          - { when: top_pct <= 50, text: " Damit gehörst du zu den Top&nbsp;{top_pct}&nbsp;%." }
+
+  - list: fav_series
+    limit: 10                          # the engine shows fewer rows when they do not fit
+    min_items: 2
+    heading: "Deine Top {shown}"
+    value: "{plays} {plays|plural:Folge:Folgen} · {hours|round} h"
+
+  - point: "{fav_series.0.title}"
+    text: "an {fav_series.0.days} {fav_series.0.days|plural:Tag:Tagen} · {fav_series.0.completion}&nbsp;% der Serie gesehen"
+    timing: about                      # belongs to the list: shorter pause than a new topic
+    optional: true                     # dropped first when the list would get too short
+
+leaderboards:
+  - { data: collection.series, title: "Meiste Serien {year}" }

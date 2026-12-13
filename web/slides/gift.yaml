@@ -1,0 +1,31 @@
+# Hours OTHER users watched this year of titles this user requested first (Seerr): requests of all years, then only this year's
+when: gift.all
+data: gift
+teaser: Von dir gewünscht,<br>von anderen geschaut.
+title: Dein Geschenk an den Server
+
+steps:
+  - count: all.hours
+    unit: { one: Stunde, other: Stunden }
+
+  # only this year's watchtime, but requests of all years
+  - text: "haben andere dieses Jahr Titel geschaut, die es nur durch dich auf {server} gibt."
+
+  - when: all.rank
+    fact: "<b>Platz&nbsp;{all.rank}</b> auf {server}"
+    icon: "#"
+
+  - when: recent
+    point: "{recent.hours} {recent.hours|plural:Stunde:Stunden} davon {recent.hours|plural:kam:kamen} durch deine Wünsche aus {year}."
+    text: { when: recent.rank, text: "Das ist Platz&nbsp;{recent.rank}." }
+    timing: say
+
+  - list: all.list
+    limit: 10
+    reveal: countdown
+    heading: Deine beliebtesten Wünsche
+    value: "{hours} h · {users} User"
+
+leaderboards:
+  - { data: all, title: Wünsche gesamt, unit: h }
+  - { data: recent, title: "Wünsche {year}", unit: h }
