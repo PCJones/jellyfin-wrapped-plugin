@@ -22,8 +22,6 @@ The banner on the home page:
 
 <img src="docs/banner.png" width="100%" alt="Banner on the Jellyfin home page">
 
-*Invented server, users and numbers.*
-
 ## Requirements
 
 | | Needed for |
