@@ -41,7 +41,7 @@ Good to know: rankings and comparisons with "the typical user" need a few active
 1. In Jellyfin open *Dashboard → Plugins → Repositories* and add
    `https://raw.githubusercontent.com/PCJones/jellyfin-wrapped-plugin/main/manifest.json`
 2. Install *Wrapped* from the catalogue and restart Jellyfin.
-3. Open the settings of the plugin, enter the server name and the addresses and API keys of Tracearr and Seerr, save.
+3. Open *Dashboard → Wrapped* (in the menu under *Plugins*), enter the server name and the addresses and API keys of Tracearr and Seerr, save.
 4. Press **Update now** and wait a few minutes. Your story is at `/wrapped/`.
 5. Have a look at all slides, switch off what you don't like, then set the banner to *Everyone*.
 

@@ -81,6 +81,6 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
 
     public IEnumerable<PluginPageInfo> GetPages() =>
     [
-        new PluginPageInfo { Name = Name, EmbeddedResourcePath = "Jellyfin.Plugin.Wrapped.Configuration.configPage.html" },
+        new PluginPageInfo { Name = Name, DisplayName = Name, EnableInMainMenu = true, EmbeddedResourcePath = "Jellyfin.Plugin.Wrapped.Configuration.configPage.html" },
     ];
 }
