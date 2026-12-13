@@ -13,6 +13,17 @@ A yearly review for every user of your Jellyfin server: an animated story about 
 - A banner on the home page leads there (optional).
 - **The slides are in German** (English is on the roadmap). Settings and code are in English.
 
+## Screenshots
+
+<p><img src="docs/watchtime.png" width="32%" alt="Watchtime"> <img src="docs/months.png" width="32%" alt="Your year in months"> <img src="docs/series.png" width="32%" alt="Your series"></p>
+<p><img src="docs/ratings.png" width="32%" alt="Ratings of your movies"> <img src="docs/years.png" width="32%" alt="Year by year"> <img src="docs/summary.png" width="32%" alt="Summary"></p>
+
+The banner on the home page:
+
+<img src="docs/banner.png" width="100%" alt="Banner on the Jellyfin home page">
+
+*Invented server, users and numbers.*
+
 ## Requirements
 
 | | Needed for |
