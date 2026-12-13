@@ -6,9 +6,9 @@
 > A lot of (human!) work (probably too much...) went into all the different stats, slides and their texts, but the code was written entirely by an AI (Opus 5.5).
 > Use it at your own risk.
 
-A yearly review for every user of your Jellyfin server: an animated story about hours, series, movies, rankings and quirks of the year, in the style of Spotify Wrapped.
+Spotify Wrapped, but for your Jellyfin server. Every user gets their own animated story of the year.
 
-- Every user sees only their own story at `https://your-jellyfin/wrapped/` (below the base URL, if you have set one in Jellyfin), with the normal Jellyfin login. Admins can look at all of them.
+- Users log in with their Jellyfin account at `https://your-jellyfin/wrapped/` and only see their own story. Admins see everyone's.
 - Stories can be shared by link, if you allow it.
 - A banner on the home page leads there (optional).
 - **The slides are in German** (English is on the roadmap). Settings and code are in English.
@@ -32,7 +32,7 @@ The banner on the home page:
 | **Seerr / Jellyseerr** | required: requests, box office, ratings |
 | **[File Transformation](https://github.com/IAmParadox27/jellyfin-plugin-file-transformation)** (Jellyfin plugin) | *optional*, only for the banner on the home page |
 
-Good to know: rankings and comparisons with "the typical user" need a few active users. Very small servers work, but some sentences will sound odd.
+With only a few users it works, but the rankings and some texts won't make much sense.
 
 ## Getting started
 
