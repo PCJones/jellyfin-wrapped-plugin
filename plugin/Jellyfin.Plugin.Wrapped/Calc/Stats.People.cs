@@ -118,9 +118,12 @@ internal sealed partial class Stats
             var known = _titles[u].Select(t => t.Title).Concat(_vu[u].Select(v => v.Title)).Concat(_past.Values.SelectMany(p => p.V[u]).Select(v => v.Title)).Select(Py.Norm).Concat(_startedTitles[u]).ToHashSet();
             bool Available(Request r) => _reqTitle.ContainsKey(r) && r.Media.Status is 4 or 5;
             // examples: the biggest cinema hits first, everything without box office stays behind them in request order
-            var never = rq.Where(r => _reqTitle.ContainsKey(r) && Available(r) && !known.Contains(Py.Norm(_reqTitle[r]))).Select(r => _reqTitle[r]).OrderByDescending(t => Box(Py.Norm(t)) ?? 0).ToList();
+            var unseen = rq.Where(r => Available(r) && !known.Contains(Py.Norm(_reqTitle[r]))).ToList();
+            // everybody gets some days to watch it, counted from the moment it was requested AND available
+            bool HadTime(Request r) => new[] { Moment.TryParse(r.CreatedAt), Moment.TryParse(r.Media.MediaAddedAt) }.All(t => t is null || (_cutoffUtc - t.Value.Utc).TotalDays >= _set.RequestDays);
+            var never = unseen.Where(HadTime).Select(r => _reqTitle[r]).OrderByDescending(t => Box(Py.Norm(t)) ?? 0).ToList();
             T["requests"] = Merge(Merge(new D { ["count"] = rq.Count, ["movies"] = rq.Count(r => r.Type == "movie"), ["tv"] = rq.Count(r => r.Type == "tv") }, Ranked(_requests, u)),
-                new D { ["never_watched"] = never.Count, ["never_examples"] = TwoDifferent(never), ["watched_all"] = never.Count == 0 && rq.All(r => _reqTitle.ContainsKey(r) && Available(r)) });
+                new D { ["never_watched"] = never.Count, ["never_examples"] = TwoDifferent(never), ["watched_all"] = unseen.Count == 0 && rq.All(r => _reqTitle.ContainsKey(r) && Available(r)) });
         }
         var gifts = new D();
         foreach (var (k, g) in _gift)

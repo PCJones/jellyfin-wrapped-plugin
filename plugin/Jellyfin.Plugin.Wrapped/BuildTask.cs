@@ -34,7 +34,7 @@ public sealed class BuildTask(ILibraryManager library, IUserManager users, IAppl
         Need(TimeZoneInfo.TryFindSystemTimeZoneById(c.TimeZone.Trim(), out _), "unknown time zone, e.g. Europe/Berlin");
         Need(string.IsNullOrWhiteSpace(c.HistoryStart) || DateOnly.TryParseExact(c.HistoryStart.Trim(), "yyyy-MM-dd", out _), "\"Ignore history before\" must look like 2025-01-01");
         Need(string.IsNullOrWhiteSpace(c.HistoryStart) || DateOnly.ParseExact(c.HistoryStart.Trim(), "yyyy-MM-dd") <= new DateOnly(c.Year, 1, 1), "\"Ignore history before\" must not be later than January 1st of the wrapped year, otherwise part of that year would be missing");
-        Need(c.MinHours >= 0 && c.YearsMinMonths is >= 1 and <= 12 && c.FilmMinMinutes >= 1, "fine tuning: hours from 0, months 1 to 12, minutes from 1");
+        Need(c.MinHours >= 0 && c.YearsMinMonths is >= 1 and <= 12 && c.FilmMinMinutes >= 1 && c.RequestDays is >= 0 and <= 365, "fine tuning: hours from 0, months 1 to 12, minutes from 1, days 0 to 365");
         Need(Url(c.TracearrUrl) && !string.IsNullOrWhiteSpace(c.TracearrApiKey), "address or API key of Tracearr");
         Need(Url(c.SeerrUrl) && !string.IsNullOrWhiteSpace(c.SeerrApiKey), "address or API key of Seerr");
     }
@@ -51,7 +51,7 @@ public sealed class BuildTask(ILibraryManager library, IUserManager users, IAppl
         foreach (string l in c.AnimeLibraries.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Where(l => !libraries.Contains(l))) log.LogWarning("Wrapped: there is no library {Library} with movies or series, check the anime libraries", l);
         var stats = new Stats(data, new Settings
         {
-            Year = c.Year, ServerName = c.ServerName.Trim(), CompareUser = c.CompareUser.Trim(), TimeZone = c.TimeZone.Trim(), MinHours = c.MinHours, YearsMinMonths = c.YearsMinMonths, FilmMinMinutes = c.FilmMinMinutes,
+            Year = c.Year, ServerName = c.ServerName.Trim(), CompareUser = c.CompareUser.Trim(), TimeZone = c.TimeZone.Trim(), MinHours = c.MinHours, YearsMinMonths = c.YearsMinMonths, FilmMinMinutes = c.FilmMinMinutes, RequestDays = c.RequestDays,
             AnimeLibraries = c.AnimeLibraries, GenreMap = c.GenreMap, GenreSkip = c.GenreSkip, ShowNames = c.ShowNames,
         });
         progress.Report(95);

@@ -39,6 +39,9 @@ public class PluginConfiguration : BasePluginConfiguration
 
     public int FilmMinMinutes { get; set; } = 60;
 
+    /// <summary>Days a user has to watch a requested title before it counts as never watched.</summary>
+    public int RequestDays { get; set; } = 7;
+
     /// <summary>Comma separated library names, empty = every library with "anime" in its name.</summary>
     public string AnimeLibraries { get; set; } = string.Empty;
 

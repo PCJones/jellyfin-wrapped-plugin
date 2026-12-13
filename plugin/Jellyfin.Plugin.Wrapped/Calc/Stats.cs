@@ -42,7 +42,7 @@ internal sealed partial class Stats
     private readonly DataSet _data;
     private readonly Cleaner _clean;
     private readonly int _year;
-    private readonly DateTime _cutoff;
+    private readonly DateTime _cutoff, _cutoffUtc;
     private readonly string _cutoffIso;
     private readonly Dictionary<string, (string Name, string Id)> _jf;
     private readonly List<string> _users, _comp;
@@ -82,7 +82,7 @@ internal sealed partial class Stats
         List<Session> Load(int y, DateTime? until = null) => _clean.Load(y, until).Where(x => _jf.ContainsKey(x.User.ToLowerInvariant())).ToList();
         List<Session> sess = Load(_year);
         if (sess.Count == 0) throw new InvalidOperationException($"No playback found in {_year}");
-        Moment cut = sess.Select(x => x.T0).Aggregate((a, b) => b > a ? b : a); _cutoff = cut.Wall; _cutoffIso = cut.Iso();
+        Moment cut = sess.Select(x => x.T0).Aggregate((a, b) => b > a ? b : a); _cutoff = cut.Wall; _cutoffUtc = cut.Utc; _cutoffIso = cut.Iso();
         _v = Cleaner.Viewings(sess);
         _users = sess.Select(x => x.User).Distinct().Order(Ord).ToList();
         _s = new(sess, x => x.User); _vu = new(_v, v => v.User);

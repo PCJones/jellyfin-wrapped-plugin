@@ -13,6 +13,7 @@ public sealed record Settings
     public double MinHours { get; init; } = 10;
     public int YearsMinMonths { get; init; } = 1;
     public int FilmMinMinutes { get; init; } = 60;
+    public int RequestDays { get; init; } = 7;
     public string AnimeLibraries { get; init; } = string.Empty;
     public string GenreMap { get; init; } = string.Empty;
     public string GenreSkip { get; init; } = string.Empty;
@@ -79,7 +80,7 @@ public sealed class LogEntry
 }
 
 public sealed class RequestUser { public string? JellyfinUsername { get; set; } }
-public sealed class RequestMedia { public string? JellyfinMediaId { get; set; } public int? Status { get; set; } public long? TmdbId { get; set; } }
+public sealed class RequestMedia { public string? JellyfinMediaId { get; set; } public int? Status { get; set; } public string? MediaAddedAt { get; set; } public long? TmdbId { get; set; } }
 public sealed class Request
 {
     public string CreatedAt { get; set; } = string.Empty;
