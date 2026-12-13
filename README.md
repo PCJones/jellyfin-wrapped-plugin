@@ -28,7 +28,7 @@ The banner on the home page:
 |---|---|
 | **Jellyfin 12.4** | required. Built for this version, not tested with others |
 | **[Tracearr](https://github.com/connorgallopo/Tracearr)** | required, main source of the playback history |
-| **Playback Reporting** (Jellyfin plugin) | required, fills gaps in the history. Set its data retention to at least two years, the default deletes old data much earlier |
+| **Playback Reporting** (Jellyfin plugin) | required, fills gaps in the history. It only keeps 3 months by default, so change that to 2 years in its settings |
 | **Seerr / Jellyseerr** | required: requests, box office, ratings |
 | **[File Transformation](https://github.com/IAmParadox27/jellyfin-plugin-file-transformation)** (Jellyfin plugin) | *optional*, only for the banner on the home page |
 
