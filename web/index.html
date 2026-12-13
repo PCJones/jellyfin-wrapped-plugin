@@ -1070,7 +1070,7 @@ function healPosters(tiles) {
     probe.onerror = async () => {
       try {
         const q = `poster?t=${encodeURIComponent(title)}${shareCode ? '&c=' + shareCode : ''}`;
-        const { body } = await api(q);
+        const { body } = await callApi(q);
         if (body.id) document.querySelectorAll(`[style*="${id}"]`).forEach(e => { e.style.backgroundImage = e.style.backgroundImage.replace(id, body.id); });
       } catch {}
     };
@@ -1216,7 +1216,8 @@ function jellyfinToken() {
     return (m || servers.sort((a, b) => (b.DateLastAccessed || 0) - (a.DateLastAccessed || 0))[0]).AccessToken;
   } catch { return null; }
 }
-async function api(path) {
+// Not called `api`: Jellyfin Media Player puts an object with that name on window and would replace the function
+async function callApi(path) {
   const r = await fetch(BASE + '/wrapped/api/' + path, token ? { headers: { Authorization: `MediaBrowser Token="${token}"` } } : {});
   return { status: r.status, body: await r.json().catch(() => ({})) };
 }
@@ -1227,7 +1228,7 @@ const loginMsg = t => message(`<div class="kicker">${N} Wrapped</div><div class=
 const shareCode = new URLSearchParams(location.search).get('s');
 async function startShared() {
   token = jellyfinToken();   // only needed when the server shows links to signed-in users only
-  const { status, body } = await api('shared?c=' + encodeURIComponent(shareCode));
+  const { status, body } = await callApi('shared?c=' + encodeURIComponent(shareCode));
   if (status === 401) return loginMsg(`Diesen Rückblick siehst du nur, wenn du bei ${N} angemeldet bist.`);
   if (status !== 200 || !body.stats) return message('<div class="sub">Dieser Link ist ungültig oder abgelaufen.</div>');
   ctx = body; render(body.stats);
@@ -1238,7 +1239,7 @@ let shareUrl = null, sharePending = null, shareGen = 0;
 function prepShare() {
   if (shareUrl || !DECK.sharing) return Promise.resolve(shareUrl);
   const g = shareGen;   // discard the answer for a user who has since been switched
-  return sharePending = sharePending || (shareCode ? Promise.resolve(shareCode) : api('sharelink' + (viewUser ? '?user=' + viewUser : '')).then(r => r.body.code, () => null))
+  return sharePending = sharePending || (shareCode ? Promise.resolve(shareCode) : callApi('sharelink' + (viewUser ? '?user=' + viewUser : '')).then(r => r.body.code, () => null))
     .then(c => { const u = c ? `${location.origin}${BASE}/wrapped/?s=${c}` : null; if (g !== shareGen) return u; sharePending = null; return shareUrl = u; });
 }
 function copyText(t) {   // without waiting, in the same click: Clipboard API first, otherwise the old execCommand
@@ -1263,7 +1264,7 @@ async function shareStory(btn) {
 }
 document.addEventListener('click', e => { const b = e.target.closest('.share'); if (b) { e.stopPropagation(); shareStory(b); } }, true);
 async function loadConfig() {
-  const [{ body }] = await Promise.all([api('config').catch(() => ({ body: {} })), loadDeck()]);
+  const [{ body }] = await Promise.all([callApi('config').catch(() => ({ body: {} })), loadDeck()]);
   if (body.server_name) N = body.server_name;
   if (body.year) Y = +body.year;
   DECK.off = new Set(body.disabled_slides || []); DECK.sharing = body.sharing !== 'off';   // settings of the server; without them everything is on
@@ -1275,20 +1276,20 @@ async function start() {
   if (shareCode) return startShared();
   token = jellyfinToken();
   if (!token) return loginMsg(`Melde dich zuerst bei ${N} an, dann siehst du hier deinen Jahresrückblick.`);
-  const { status, body } = await api('me');
+  const { status, body } = await callApi('me');
   if (status === 401) return loginMsg('Deine Anmeldung ist abgelaufen. Bitte melde dich neu an.');
   if (status !== 200) return message('<div class="sub">Der Server ist gerade nicht erreichbar. Versuch es später noch mal.</div>');
   ctx = body;
   const want = readHash().user;
   if (want && body.user.admin && want !== body.user.id) {
-    const r = await api('stats?user=' + want);
+    const r = await callApi('stats?user=' + want);
     if (r.body.stats) { viewUser = want; render(r.body.stats); } else if (body.stats) render(body.stats);
   } else if (body.stats) render(body.stats);
   else message(`<div class="kicker">${N} Wrapped</div><div class="big">${Y}</div><div class="sub">Hallo ${esc(body.user.name)}! Für dich gibt es dieses Jahr leider noch keinen Rückblick. Schau einfach mehr ${N}. 🍿</div>`);
   if (body.user.admin && body.users?.length) {
     $('#pick').innerHTML = `<select aria-label="User wählen">${body.users.map(u => `<option value="${u.id}"${u.id === (viewUser || body.user.id) ? ' selected' : ''}>${esc(u.name)}${u.has_stats ? '' : ' (–)'}</option>`).join('')}</select>`;
     $('#pick select').onchange = async e => {
-      const r = await api('stats?user=' + e.target.value);
+      const r = await callApi('stats?user=' + e.target.value);
       viewUser = e.target.value === body.user.id ? null : e.target.value;
       const keep = { key: slideKey(slideEl()), idx: Math.max(0, cur) };
       r.body.stats ? render(r.body.stats, keep) : message('<div class="sub">Kein Rückblick für diesen User.</div>');
@@ -1315,7 +1316,7 @@ async function start() {
 // DEVELOPMENT (not for release): ?dev=gallery shows every slide in all variants that occur for the users
 async function gallery() {
   token = jellyfinToken(); await loadConfig();
-  const me = (await api('me')).body;
+  const me = (await callApi('me')).body;
   document.body.innerHTML = '<div id="gal"><h1>All slides in all variants</h1><p id="gst">Loading …</p></div>';
   for (const e of [document.documentElement, document.body]) Object.assign(e.style, { overflow: 'auto', height: 'auto' });   // scrollbar also without :has()
   if (!token) return $('#gst').innerHTML = `Not signed in: please <a href="${BASE}/web/#/login" style="color:inherit">sign in to Jellyfin</a> in this browser first, then reload.`;
@@ -1324,7 +1325,7 @@ async function gallery() {
   const groups = new Map(), users = me.users.filter(u => u.has_stats);
   for (const [n, u] of users.entries()) {
     $('#gst').textContent = `Building ${n + 1}/${users.length} …`;
-    const d = (await api('stats?user=' + u.id)).body.stats; if (!d) continue;
+    const d = (await callApi('stats?user=' + u.id)).body.stats; if (!d) continue;
     const subs = []; (function walk(o, k) { if (Array.isArray(o)) return o.forEach(x => walk(x, k)); if (o && typeof o === 'object') return Object.entries(o).forEach(([kk, v]) => walk(v, kk));
       if (typeof o === 'string' && /^(title|examples|titles|genre|top_genre|top_series)$/.test(k)) subs.push([o, '‹Titel›']); if (typeof o === 'string' && k === 'name') subs.push([o, '‹Name›']); })(d.tiles);
     subs.push([d.user, '‹Name›']); subs.sort((a, b) => b[0].length - a[0].length);

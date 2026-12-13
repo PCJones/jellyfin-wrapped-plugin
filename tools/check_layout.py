@@ -112,7 +112,9 @@ def check(job):
 OLD = '83'   # Jellyfin Media Player 1.x has Chromium 83. A single newer command leaves the page black or lets slides disappear silently
 def check_old(tmp, uids):
     """Same slides and no script errors in the oldest browser. A few users are enough, together they have every slide."""
-    run = ("setTimeout(() => document.body.setAttribute('data-result', encodeURIComponent(JSON.stringify({ n: [...document.querySelectorAll('.slide')].map(s => (s.querySelector('.kicker') || {}).textContent), errors: window.__errors }))), 4000);")
+    # the player also puts its own objects on window, while our page is loading (native/nativeshell.js): none of our global names may be one of these
+    shell = "for (const n of ['api', 'apiPromise', 'initCompleted', 'NativeShell', 'jmpInfo', 'qt', 'QWebChannel', 'mpvVideoPlayer', 'mpvAudioPlayer', 'jmpInputPlugin', 'jmpUpdatePlugin']) window[n] = {};"
+    run = (shell + "setTimeout(() => document.body.setAttribute('data-result', encodeURIComponent(JSON.stringify({ n: [...document.querySelectorAll('.slide')].map(s => (s.querySelector('.kicker') || {}).textContent), errors: window.__errors }))), 4000);")
     bad = []
     for uid in uids:
         open(tmp + '/old.html', 'w').write(page(uid, 'phone', run)); res = []

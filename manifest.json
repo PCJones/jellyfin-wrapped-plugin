@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "1.0.5.0",
+        "changelog": "Fixes the empty page in Jellyfin Media Player. No need to press Update now after this update.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/PCJones/jellyfin-wrapped-plugin/releases/download/v1.0.5.0/wrapped_1.0.5.0.zip",
+        "checksum": "fc9cab217e9344ee8cbb77b2a96d6aca",
+        "timestamp": "2026-12-13T22:34:34Z"
+      },
+      {
         "version": "1.0.4.0",
         "changelog": "Fixes the black page in Jellyfin Media Player and other old browsers, and a rounded number when tapping during the count. No need to press Update now after this update.",
         "targetAbi": "12.4.0.0",
