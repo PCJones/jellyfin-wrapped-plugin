@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "1.0.4.0",
+        "changelog": "Fixes the black page in Jellyfin Media Player and other old browsers, and a rounded number when tapping during the count. No need to press Update now after this update.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/PCJones/jellyfin-wrapped-plugin/releases/download/v1.0.4.0/wrapped_1.0.4.0.zip",
+        "checksum": "66965813ff3f23a87b0b1ae8d360f0c5",
+        "timestamp": "2026-12-13T22:19:17Z"
+      },
+      {
         "version": "1.0.3.0",
         "changelog": "A requested title only counts as never watched after it has been available for 7 days (setting \"Days to watch a request\"). Please press Update now once after this update.",
         "targetAbi": "12.4.0.0",

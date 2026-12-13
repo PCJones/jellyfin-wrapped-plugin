@@ -56,6 +56,8 @@ document.querySelectorAll('.slide').forEach((s, i) => {
     const bars = [...g.querySelectorAll('.ycol')].map(c => [parseFloat(c.querySelector('.yv').textContent.replace(/\./g, '').replace(',', '.')), c.querySelector('.yb').offsetHeight]), m = bars.reduce((p, q) => q[0] > p[0] ? q : p);
     for (const [v, h] of bars) if (v > m[0] * .05 && Math.abs(h / m[1] - v / m[0]) > .06) { add('bars do not match the numbers', bars.map(x => x[0] + ' h = ' + x[1] + 'px').join(', ')); break; }
   }
+  // 4c counters end on their number, with its decimals
+  for (const c of all('.cnt')) { const want = nf(+c.dataset.n, +(c.dataset.dec || 0)); if (c.textContent !== want) add('counter ends on the wrong number', c.textContent + ' instead of ' + want); }
   // 5 texts do not touch or overlap
   const texts = []; const w = document.createTreeWalker(s, NodeFilter.SHOW_TEXT); let n;
   while (n = w.nextNode()) { const e = n.parentElement; if (!n.textContent.trim() || !visible(e) || e.closest('svg')) continue; const r = document.createRange(); r.selectNodeContents(n);
@@ -98,15 +100,27 @@ window.fetch = async u => {{ const m = String(u).match(/^slides\\/(.+)$/), F = {
     src = src.replace('<script src="vendor/js-yaml.min.js"></script>', inline('vendor/js-yaml.min.js'))
     src = src.replace('<script src="slides.js"></script>', inline('slides.js') + ''.join(inline(f[len(WEB):]) for f in glob.glob(WEB + 'slides/custom/*.js')))
     return src.replace('</head>', style + '</head>', 1).replace('<script>\nconst $', stub + '<script>\nconst $', 1).replace('</body>', f'<script>{after}</script></body>', 1)
-def chrome(tmp, name, screen, *args):
+def chrome(tmp, name, screen, *args, image='zenika/alpine-chrome'):
     w, h = SCREENS[screen][:2]
-    return subprocess.run(['docker', 'run', '--rm', '-v', f'{tmp}:/s', '-v', f'{ROOT}/tools/fonts:/usr/share/fonts/wrapped:ro', 'zenika/alpine-chrome', '--no-sandbox', '--headless', '--disable-gpu', '--hide-scrollbars',
+    return subprocess.run(['docker', 'run', '--rm', '-v', f'{tmp}:/s', '-v', f'{ROOT}/tools/fonts:/usr/share/fonts/wrapped:ro', image, '--no-sandbox', '--headless', '--disable-gpu', '--hide-scrollbars',
                            f'--window-size={w},{h}', *args, f'file:///s/{name}'], capture_output=True, text=True).stdout
 def check(job):
     uid, screen, tmp = job; name = f'{uid}-{screen}.html'
     open(f'{tmp}/{name}', 'w').write(page(uid, screen, 'const MINPX = 9; setTimeout(() => document.fonts.ready.then(() => {' + CHECK + '}), 3000);'))
     m = re.search('data-result="([^"]+)"', chrome(tmp, name, screen, '--virtual-time-budget=6000', '--dump-dom')); os.remove(f'{tmp}/{name}')
     return uid, screen, json.loads(unquote(m[1])) if m else None
+OLD = '83'   # Jellyfin Media Player 1.x has Chromium 83. A single newer command leaves the page black or lets slides disappear silently
+def check_old(tmp, uids):
+    """Same slides and no script errors in the oldest browser. A few users are enough, together they have every slide."""
+    run = ("setTimeout(() => document.body.setAttribute('data-result', encodeURIComponent(JSON.stringify({ n: [...document.querySelectorAll('.slide')].map(s => (s.querySelector('.kicker') || {}).textContent), errors: window.__errors }))), 4000);")
+    bad = []
+    for uid in uids:
+        open(tmp + '/old.html', 'w').write(page(uid, 'phone', run)); res = []
+        for image in ('zenika/alpine-chrome', 'zenika/alpine-chrome:' + OLD):
+            m = re.search('data-result="([^"]+)"', chrome(tmp, 'old.html', 'phone', '--virtual-time-budget=6000', '--dump-dom', image=image)); res.append(json.loads(unquote(m[1])) if m else {'n': [], 'errors': ['no result']})
+        missing = [t for t in res[0]['n'] if t not in res[1]['n']]
+        if missing or res[1]['errors']: bad.append(f"✗ Chromium {OLD}: {uid[:5]} {len(res[1]['n'])} of {len(res[0]['n'])} slides · " + ' | '.join(sorted(set(res[1]['errors'])))[:300])
+    return bad
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--slide'); ap.add_argument('--shot', nargs=2, metavar=('USER', 'NUMBER')); a = ap.parse_args()
     uids = [os.path.basename(f)[:-5] for f in sorted(glob.glob(ROOT + '/out/*.json')) if not f.endswith('meta.json')]
@@ -119,6 +133,8 @@ def main():
                 chrome(tmp, f'p.html#s={a.shot[1]}', sc, '--virtual-time-budget=26000', '--run-all-compositor-stages-before-draw', '--screenshot=/s/p.png')
                 out = f'{ROOT}/tools/shots/{uid[:5]}-{a.shot[1]}-{sc}.png'; open(out, 'wb').write(open(f'{tmp}/p.png', 'rb').read()); print(out)
             return 0
+        stats = {u: json.load(open(f'{ROOT}/out/{u}.json'))['tiles'] for u in uids}; most = sorted(uids, key=lambda u: -len(stats[u]))[:3]   # users with the most slides
+        old = check_old(tmp, most)
         with ThreadPoolExecutor(6) as ex: results = list(ex.map(check, [(u, s, tmp) for s in SCREENS for u in uids]))
     found = collections.defaultdict(lambda: [set(), set(), []]); dead = 0; errors = set()
     for uid, sc, r in results:
@@ -129,6 +145,7 @@ def main():
             f = found[(title, kind)]; f[0].add(uid); f[1].add(sc); f[2].append(what)
     for (title, kind), (us, scs, ex) in sorted(found.items()): print(f"✗ {title}: {kind} · {len(us)} users · {', '.join(sorted(scs))}\n    " + '\n    '.join(sorted(set(ex), key=len, reverse=True)[:4]))
     for e in sorted(errors): print('✗ console:', e)
+    for o in old: print(o)
     if dead: print(f'✗ {dead} pages could not be checked')
-    ok = not (found or errors or dead); print(f"{'✓ all good' if ok else '✗ problems found'}: {len(uids)} users × {len(SCREENS)} screens"); return 0 if ok else 1
+    ok = not (found or errors or dead or old); print(f"{'✓ all good' if ok else '✗ problems found'}: {len(uids)} users × {len(SCREENS)} screens, {len(most)} users in Chromium {OLD}"); return 0 if ok else 1
 if __name__ == '__main__': sys.exit(main())

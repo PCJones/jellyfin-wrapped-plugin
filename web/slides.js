@@ -43,7 +43,7 @@ const Expr = (() => {
     '*': (a, b, s) => a(s) * b(s), '/': (a, b, s) => a(s) / b(s),
   };
   // scopes: innermost first (list item, slide data, all stats, globals). The first scope that knows the first part of the path wins.
-  const own = (o, k) => o !== null && typeof o === 'object' && Object.hasOwn(o, k);
+  const own = (o, k) => o !== null && typeof o === 'object' && Object.prototype.hasOwnProperty.call(o, k);
   const lookup = (scopes, path) => {
     const parts = path.split('.'), scope = scopes.find(o => own(o, parts[0]));
     return parts.reduce((v, k) => own(v, k) ? v[k] : undefined, scope);

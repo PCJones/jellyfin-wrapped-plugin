@@ -20,7 +20,7 @@ html, body { height:100%; background:#000; color:var(--fg); overflow:hidden;
 /* Fallbacks for old Chromium engines (Jellyfin Media Player 1.x = Qt 5.15 / Chromium 83–87): without dvh, --H would be invalid → stage 0 px high */
 @supports not (height:100dvh) { :root { --H:100vh; }
   @media (min-width:600px) and (min-height:500px) { :root { --H:min(100vh - 32px, 1000px); } } }
-@supports not (aspect-ratio:1) { .feature .poster { padding-top:54%; } .li .p { height:2.7em; } }
+@supports not (aspect-ratio:1) { .feature .poster { padding-top:54%; } .li .p { height:2.7em; } .posters .poster { height:9.9em; } }
 @supports not (container-type:size) { @media (max-height:880px) { .board .x.extra { display:none; } }
   @media (min-width:600px) and (min-height:500px) and (max-height:912px) { .board .x.extra { display:none; } } }
 /* All sizes relative to the card: grows with the screen */
@@ -63,7 +63,7 @@ html, body { height:100%; background:#000; color:var(--fg); overflow:hidden;
 .catrow .pb.mbar { height:.5em; margin-top:-.25em; background:rgba(246,243,251,.38); transform:scaleX(0); }
 .catrow.in .pb.mbar { animation:growX2 .8s cubic-bezier(.25,.6,.3,1) .2s both; }   /* 0.8 s */
 /* Number travels with the bar end: layer as wide as the row, shifted by (p−1)·bar width */
-.pair .pl { position:absolute; inset:0; padding-left:calc(var(--w) + .5em); display:flex; align-items:center; transform:translateX(calc((var(--p, 1) - 1) * var(--w))); }
+.pair .pl { position:absolute; top:0; right:0; bottom:0; left:0; padding-left:calc(var(--w) + .5em); display:flex; align-items:center; transform:translateX(calc((var(--p, 1) - 1) * var(--w))); }
 .pair.me .pl { transform:translateX(calc((var(--p, 0) - 1) * var(--w))); }
 .pair .pv { white-space:nowrap; font-variant-numeric:tabular-nums; }
 .pair.me .pv { font-weight:700; } .pair.tq .pv { color:var(--muted); font-size:.85em; }
@@ -118,7 +118,7 @@ html, body { height:100%; background:#000; color:var(--fg); overflow:hidden;
 .srow.top3.hit .reel { animation:thud2 .5s cubic-bezier(.3,1.5,.5,1); }
 @keyframes thud { 0% { transform:scale(1.03, .86); } 100% { transform:none; } }
 @keyframes thud2 { 0% { transform:scale(1.07, .72); } 45% { transform:scale(.98, 1.06); } 100% { transform:none; } }
-.srow::after { content:''; position:absolute; inset:0; border-radius:8px; background:var(--a); opacity:0; pointer-events:none; }
+.srow::after { content:''; position:absolute; top:0; right:0; bottom:0; left:0; border-radius:8px; background:var(--a); opacity:0; pointer-events:none; }
 .srow.hit::after { animation:flash .7s ease-out; }
 .srow.top3.hit::after { animation:flash2 1s ease-out; }
 @keyframes flash { from { opacity:.22; } to { opacity:0; } }
@@ -695,7 +695,8 @@ function buildSlides(d) {
     const yq = r >= 2 ? 'Da hat jemand Zeit gefunden.' : r >= 1.1 ? 'Da geht noch was.' : r >= .9 ? 'Konstant wie ein Uhrwerk.' : r >= .5 ? 'Mehr Zeit fürs echte Leben.' : 'Das Sofa vermisst dich.';
     // Year in which the data begins later: „ab Juli“ under the year number. From 5 years smaller label.
     const ab = y => y.from_month ? `ab ${MONL[y.from_month - 1]}` : '';
-    const ycol = i => i === n - 1 ? 'var(--a)' : `color-mix(in srgb, var(--b) ${Math.max(35, 100 - (n - 2 - i) * 25)}%, #3a3548)`;   // Colour per year (not just grey/green)
+    const mix = window.CSS && CSS.supports('color', 'color-mix(in srgb, red 50%, blue)');   // not in old engines: plain colour, more transparent instead
+    const ycol = i => { const p = Math.max(35, 100 - (n - 2 - i) * 25); return i === n - 1 ? 'var(--a)' : mix ? `color-mix(in srgb, var(--b) ${p}%, #3a3548)` : `var(--b);opacity:${p / 100}`; };   // Colour per year (not just grey/green)
     const ychart = `<div class="ych${n >= 5 ? ' many' : ''}"@A>${ys.map((y, i) => `<div class="ycol${i === n - 1 ? ' now' : ''}" data-auto="@T${i * BAR}" data-reserve="0"${y.span ? ` style="--sp:${y.span}"` : ''}><span class="ybox"><span class="yv">${nf(y.hours)}&nbsp;h</span><i class="yb" style="--h:${Math.max(.02, y.hours / mx).toFixed(4)};background:${ycol(i)}"></i></span><span class="yl">${y.year}<small>${ab(y) ? (i >= n - 3 ? '* ' : '') + ab(y) : '&nbsp;'}</small></span></div>`).join('')}</div>`;
     // Four values as a 2×2 grid (more numbers, less bleak): per value the last up to 3 years as horizontal bars,
     // numbers count up, bars grow with them; on top change from the previous year, „Rekord“ if this year is the highest value of all years.
@@ -725,6 +726,20 @@ function buildSlides(d) {
 let cur = 0, S = [], token = null, ctx = null;
 let N = 'Jellyfin', Y = new Date().getFullYear();   // Server name + year, loaded at start from /wrapped/api/config (out/meta.json, .env)
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Old engines (Chromium < 84, e.g. Jellyfin Media Player 1.x) ignore `gap` in flex boxes: build margins from the same rules.
+// They go to the start of the style sheet, so margins that are set on purpose still win.
+(() => {
+  const t = document.createElement('div'); t.style.cssText = 'display:flex;flex-direction:column;row-gap:1px;position:absolute'; t.innerHTML = '<i></i><i></i>';
+  document.body.appendChild(t); const ok = t.scrollHeight === 1; t.remove(); if (ok) return;
+  const sheet = document.querySelector('style').sheet, add = [];
+  for (const r of sheet.cssRules) {
+    if (!r.style || !r.style.columnGap || /grid/.test(r.style.display) || !(r.style.display === 'flex' || r.selectorText === '.ych.many')) continue;
+    const column = /column/.test(r.style.flexDirection);
+    add.push(r.selectorText.split(',').map(x => `${x.trim()} > * + *`).join(',') + `{margin-${column ? 'top' : 'left'}:${column ? r.style.rowGap : r.style.columnGap}}`);
+  }
+  add.push('.hero > * + .big{margin-top:.1em}');   // em counts in the size of the element itself, the big number would move far away
+  add.reverse().forEach(x => sheet.insertRule(x, 0));
+})();
 function play(el) {
   el.classList.remove('play'); void el.offsetWidth;
   let k = 0;
@@ -979,7 +994,7 @@ function endState(el, s) {
   el.classList.add('kick');
   el.querySelectorAll('[data-auto]').forEach(x => { if (stepOfEl(x) <= s) x.classList.add('in', ...(x.dataset.reserve !== undefined ? ['rsv'] : [])); });
   el.querySelectorAll(`[data-add="${s + 1}"]`).forEach(x => x.classList.add('rsv'));
-  el.querySelectorAll('.cnt').forEach(c => { c._skip = true; if (stepOfEl(c) <= s) { c.textContent = nf(+c.dataset.n); barOf(c)?.style.setProperty('--p', 1); hypeFinal(c, el); } });
+  el.querySelectorAll('.cnt').forEach(c => { c._skip = true; if (stepOfEl(c) <= s) { c.textContent = nf(+c.dataset.n, +(c.dataset.dec || 0)); barOf(c)?.style.setProperty('--p', 1); hypeFinal(c, el); } });
   syncHas(el);
   el.querySelectorAll('[data-fx].in').forEach(x => FXEND[x.dataset.fx]?.(x));
   el.querySelectorAll('h2.lead[data-shrink]').forEach(h => { if (el.querySelector(`[data-auto="${h.dataset.shrink}"].in`)) h.classList.add('shrunk'); });
@@ -1223,7 +1238,7 @@ let shareUrl = null, sharePending = null, shareGen = 0;
 function prepShare() {
   if (shareUrl || !DECK.sharing) return Promise.resolve(shareUrl);
   const g = shareGen;   // discard the answer for a user who has since been switched
-  return sharePending ||= (shareCode ? Promise.resolve(shareCode) : api('sharelink' + (viewUser ? '?user=' + viewUser : '')).then(r => r.body.code, () => null))
+  return sharePending = sharePending || (shareCode ? Promise.resolve(shareCode) : api('sharelink' + (viewUser ? '?user=' + viewUser : '')).then(r => r.body.code, () => null))
     .then(c => { const u = c ? `${location.origin}${BASE}/wrapped/?s=${c}` : null; if (g !== shareGen) return u; sharePending = null; return shareUrl = u; });
 }
 function copyText(t) {   // without waiting, in the same click: Clipboard API first, otherwise the old execCommand
